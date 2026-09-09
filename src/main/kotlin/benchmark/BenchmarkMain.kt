@@ -4,8 +4,6 @@ import com.othelloworld.engine.evaluation.v2.V2BoardEvaluator
 
 import com.othelloworld.engine.Engine
 import com.othelloworld.engine.GameStatus
-import com.othelloworld.engine.GameStatus.*
-import com.othelloworld.engine.algorithms.DecayingEpsilonGreedyWrapper
 import com.othelloworld.engine.algorithms.NegamaxWithAlphaBetaSearch
 import com.othelloworld.engine.evaluation.blackPieceRatio
 import com.othelloworld.engine.evaluation.pieceDiffScore
@@ -31,6 +29,7 @@ fun main(args: Array<String>) {
     val p1SearchDepth = args.getOrNull(4)?.toInt() ?: 7
     val p2SearchDepth = args.getOrNull(5)?.toInt() ?: 7
     val seedPositions = SeedPositionsRepository().read()
+    val benchmarkGames = createBenchmarkGames(seedPositions)
 
     println("Benchmark configuration:")
     println("  player 1 evaluator version: $p1EvaluatorVersion")
@@ -40,6 +39,7 @@ fun main(args: Array<String>) {
     println("  player 1 search depth: $p1SearchDepth")
     println("  player 2 search depth: $p2SearchDepth")
     println("  seed positions: ${seedPositions.size}")
+    println("  total games: ${benchmarkGames.size}")
 
     var draws = 0
     var p1Wins = 0
@@ -63,10 +63,9 @@ fun main(args: Array<String>) {
         else -> throw IllegalArgumentException("Unknown evaluator version: $p2EvaluatorVersion")
     }
 
-    seedPositions.forEachIndexed { gameNumber, seedPosition ->
-        val p1IsBlack = gameNumber % 2 == 0
-
-        //val randomSeed = 987654321 + gameNumber * 12345678L
+    benchmarkGames.forEach { benchmarkGame ->
+        val seedPosition = benchmarkGame.seedPosition
+        val p1IsBlack = benchmarkGame.p1IsBlack
 
         val player1Engine = Engine(NegamaxWithAlphaBetaSearch(p1SearchDepth,p1Evaluator))
 
@@ -118,3 +117,16 @@ fun main(args: Array<String>) {
     println("Player 1 win stats: \n\tavg win percentage: $p1WinPercent%, \n\tpiece ratio: $avgP1PieceRatioPercentForWins%, \n\tavg total moves: $avgP1TotalMovesForWins")
     println("Player 2 win stats: \n\tavg win percentage: $p2WinPercent%, \n\tpiece ratio: $avgP2PieceRatioPercentForWins%, \n\tavg total moves: $avgP2TotalMovesForWins")
 }
+
+internal data class BenchmarkGame(
+    val seedPosition: SeedPosition,
+    val p1IsBlack: Boolean,
+)
+
+internal fun createBenchmarkGames(seedPositions: List<SeedPosition>): List<BenchmarkGame> =
+    seedPositions.flatMap { seedPosition ->
+        listOf(
+            BenchmarkGame(seedPosition, p1IsBlack = true),
+            BenchmarkGame(seedPosition, p1IsBlack = false),
+        )
+    }
