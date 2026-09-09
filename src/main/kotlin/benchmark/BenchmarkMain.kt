@@ -10,6 +10,8 @@ import com.othelloworld.engine.evaluation.pieceDiffScore
 import com.othelloworld.engine.evaluation.v1.V1BoardEvaluator
 import com.othelloworld.engine.evaluation.v3.V3BoardEvaluator
 import com.othelloworld.engine.evaluation.whitePieceRatio
+import java.io.File
+import java.time.Instant
 
 fun main(args: Array<String>) {
     require(args.size in 4..6) {
@@ -30,6 +32,7 @@ fun main(args: Array<String>) {
     val p2SearchDepth = args.getOrNull(5)?.toInt() ?: 7
     val seedPositions = SeedPositionsRepository().read()
     val benchmarkGames = createBenchmarkGames(seedPositions)
+    val startedAt = Instant.now()
 
     println("Benchmark configuration:")
     println("  player 1 evaluator version: $p1EvaluatorVersion")
@@ -40,14 +43,6 @@ fun main(args: Array<String>) {
     println("  player 2 search depth: $p2SearchDepth")
     println("  seed positions: ${seedPositions.size}")
     println("  total games: ${benchmarkGames.size}")
-
-    var draws = 0
-    var p1Wins = 0
-    var p2Wins = 0
-    var sumP1PieceRatioPercentForWins = 0.0
-    var sumP2PieceRatioPercentForWins = 0.0
-    var sumP1TotalMovesForWins = 0.0
-    var sumP2TotalMovesForWins = 0.0
 
     val p1Evaluator = when (p1EvaluatorVersion) {
         "v1" -> V1BoardEvaluator()
@@ -63,6 +58,7 @@ fun main(args: Array<String>) {
         else -> throw IllegalArgumentException("Unknown evaluator version: $p2EvaluatorVersion")
     }
 
+    val gameResults = mutableListOf<BenchmarkGameResult>()
     benchmarkGames.forEach { benchmarkGame ->
         val seedPosition = benchmarkGame.seedPosition
         val p1IsBlack = benchmarkGame.p1IsBlack
@@ -89,33 +85,56 @@ fun main(args: Array<String>) {
 
         val blackWins = outcome > 0
         val draw = outcome == 0.0
+        val p1Wins = !draw && (blackWins && p1IsBlack || !blackWins && !p1IsBlack)
+        val winner = when {
+            draw -> BenchmarkWinner.DRAW
+            p1Wins -> BenchmarkWinner.P1
+            else -> BenchmarkWinner.P2
+        }
 
-        if (draw) draws++
-        else if (blackWins && p1IsBlack || !blackWins && !p1IsBlack) {
-            p1Wins++
-            val pieceRatioPercent = (if (p1IsBlack) blackPieceRatio else whitePieceRatio) * 100
-            sumP1PieceRatioPercentForWins += pieceRatioPercent
-            sumP1TotalMovesForWins += numberOfMoves
-        }
-        else {
-            p2Wins++
-            val pieceRatioPercent = (if (p1IsBlack) whitePieceRatio else blackPieceRatio) * 100
-            sumP2PieceRatioPercentForWins += pieceRatioPercent
-            sumP2TotalMovesForWins += numberOfMoves
-        }
+        gameResults.add(
+            BenchmarkGameResult(
+                seedPosition = seedPosition,
+                p1IsBlack = p1IsBlack,
+                winner = winner,
+                p1PieceRatioPercent =
+                    (if (p1IsBlack) blackPieceRatio else whitePieceRatio) * 100,
+                p2PieceRatioPercent =
+                    (if (p1IsBlack) whitePieceRatio else blackPieceRatio) * 100,
+                totalMoves = numberOfMoves,
+            )
+        )
     }
 
-    val avgP1PieceRatioPercentForWins = sumP1PieceRatioPercentForWins / p1Wins
-    val avgP2PieceRatioPercentForWins = sumP2PieceRatioPercentForWins / p2Wins
-    val avgP1TotalMovesForWins = sumP1TotalMovesForWins / p1Wins
-    val avgP2TotalMovesForWins = sumP2TotalMovesForWins / p2Wins
+    val report = buildBenchmarkReport(
+        parameters = BenchmarkRunParameters(
+            player1 = BenchmarkPlayerConfiguration(
+                evaluatorVersion = p1EvaluatorVersion,
+                weightsPath = p1WeightsPath,
+                searchDepth = p1SearchDepth,
+                moveSelectionAlgorithm = NegamaxWithAlphaBetaSearch.NAME,
+            ),
+            player2 = BenchmarkPlayerConfiguration(
+                evaluatorVersion = p2EvaluatorVersion,
+                weightsPath = p2WeightsPath,
+                searchDepth = p2SearchDepth,
+                moveSelectionAlgorithm = NegamaxWithAlphaBetaSearch.NAME,
+            ),
+            seedPositionsPath = File(DEFAULT_SEED_POSITIONS_PATH).absolutePath,
+            seedPositionCount = seedPositions.size,
+            gamesPerSeedPosition = 2,
+        ),
+        gameResults = gameResults,
+        startedAt = startedAt,
+        completedAt = Instant.now(),
+    )
+    val artifacts = BenchmarkReportWriter().write(report)
 
-    val p1WinPercent = (p1Wins.toDouble() / (p1Wins + p2Wins + draws)) * 100
-    val p2WinPercent = (p2Wins.toDouble() / (p1Wins + p2Wins + draws)) * 100
-
-    println("\n\nOverall stats: \n\tPlayer 1 wins: $p1Wins, Player 2 wins: $p2Wins, Draws: $draws")
-    println("Player 1 win stats: \n\tavg win percentage: $p1WinPercent%, \n\tpiece ratio: $avgP1PieceRatioPercentForWins%, \n\tavg total moves: $avgP1TotalMovesForWins")
-    println("Player 2 win stats: \n\tavg win percentage: $p2WinPercent%, \n\tpiece ratio: $avgP2PieceRatioPercentForWins%, \n\tavg total moves: $avgP2TotalMovesForWins")
+    println("Benchmark complete:")
+    println("  P1 win percentage: ${report.p1Stats.averageWinPercent}%")
+    println("  P2 win percentage: ${report.p2Stats.averageWinPercent}%")
+    println("  HTML report: ${artifacts.htmlFile.absolutePath}")
+    println("  JSON report: ${artifacts.jsonFile.absolutePath}")
 }
 
 internal data class BenchmarkGame(

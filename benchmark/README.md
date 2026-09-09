@@ -37,3 +37,11 @@ The expected SHA-256 for `seed-positions.csv` is:
 
 Changing the positions, reference weights, or generation recipe should create
 a new benchmark version rather than silently replacing v1.
+
+## Benchmark reports
+
+Each successful benchmark run writes a matching HTML and JSON report to
+`benchmark/results/`. Both use the base name
+`benchmark-report-<UTC timestamp>` and contain the player evaluator versions,
+weights paths, search depths, seed-position metadata, phase/category win-rate
+tables, overall outcomes, and player summary statistics.
