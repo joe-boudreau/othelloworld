@@ -381,10 +381,10 @@ class BenchmarkReportWriter(
             .withZone(ZoneOffset.UTC)
 
         private val STRENGTH_LABELS = listOf(
-            StrengthCategory.EVEN to "Even",
-            StrengthCategory.BLACK to "Black advantage",
-            StrengthCategory.WHITE to "White advantage",
             StrengthCategory.STRONG_BLACK to "Strong Black advantage",
+            StrengthCategory.BLACK to "Black advantage",
+            StrengthCategory.EVEN to "Even",
+            StrengthCategory.WHITE to "White advantage",
             StrengthCategory.STRONG_WHITE to "Strong White advantage",
         )
 
