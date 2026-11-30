@@ -12,4 +12,6 @@ interface MoveSelectionAlgorithm {
      * @throws InvalidGameStatusException
      */
     fun selectMove(board: BoardState, gameStatus: GameStatus): BoardState
+
+    fun evaluatePosition(board: BoardState, gameStatus: GameStatus): Double
 }

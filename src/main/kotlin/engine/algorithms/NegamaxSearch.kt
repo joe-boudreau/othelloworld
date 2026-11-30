@@ -8,7 +8,7 @@ import com.othelloworld.engine.exceptions.InvalidGameStatusException
 import com.othelloworld.engine.getNextPossibleMoves
 import com.othelloworld.engine.updateBoardState
 
-class NegamaxSearch(private val initDepth: Int, private val boardEvaluator: BoardEvaluator): MoveSelectionAlgorithm {
+class NegamaxSearch(private val searchDepth: Int, private val boardEvaluator: BoardEvaluator): MoveSelectionAlgorithm {
 
     companion object {
         const val NAME = "negamax"
@@ -19,18 +19,26 @@ class NegamaxSearch(private val initDepth: Int, private val boardEvaluator: Boar
 
     override fun selectMove(board: BoardState, gameStatus: GameStatus): BoardState {
         nodesSearched = 0 // reset
-        val (bestMove, bestMoveScore) = getBestMove(board, gameStatus)
+        val (bestMove, _) = getBestMove(board, gameStatus)
 
         if (bestMove == -1) {
             throw InvalidGameStatusException(board, gameStatus)
         }
 
-        // debug log
-        val color = if (gameStatus.blackToMove()) "Black" else "White"
-        //println("Moving piece: $color,  Best Move: $bestMove, Score: $bestMoveScore")
-        //println("Nodes searched: $nodesSearched")
-
         return updateBoardState(board, gameStatus.blackToMove(), bestMove)
+    }
+
+    override fun evaluatePosition(board: BoardState, gameStatus: GameStatus): Double {
+        if (gameStatus.isTerminal()) {
+            return boardEvaluator.evaluateBoard(board, gameIsOver = true)
+        }
+
+        val (_, score) = getBestMove(
+            board = board,
+            gameStatus = gameStatus,
+            depth = searchDepth,
+        )
+        return if (gameStatus.blackToMove()) score else -score
     }
 
     /**
@@ -45,7 +53,7 @@ class NegamaxSearch(private val initDepth: Int, private val boardEvaluator: Boar
     private fun getBestMove(
         board: BoardState,
         gameStatus: GameStatus,
-        depth: Int = initDepth,
+        depth: Int = searchDepth,
     ): Pair<Int, Double> {
         nodesSearched++
         val blackToMove = gameStatus.blackToMove()

@@ -23,4 +23,7 @@ class EpsilonGreedyWrapper(
             internalSelectionAlgorithm.selectMove(board, gameStatus)
         }
     }
+
+    override fun evaluatePosition(board: BoardState, gameStatus: GameStatus) =
+        internalSelectionAlgorithm.evaluatePosition(board, gameStatus)
 }

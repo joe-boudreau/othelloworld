@@ -2,6 +2,7 @@ package com.othelloworld.engine.algorithms
 
 import com.othelloworld.engine.BoardState
 import com.othelloworld.engine.GameStatus
+import com.othelloworld.engine.evaluation.pieceDiffScore
 import com.othelloworld.engine.exceptions.InvalidGameStatusException
 import com.othelloworld.engine.getNextPossibleMoves
 import com.othelloworld.engine.updateBoardState
@@ -23,5 +24,10 @@ class Greedy: MoveSelectionAlgorithm {
         }
         val updatedBoardStates = moves.map { updateBoardState(board, gameStatus.blackToMove(), it) }
         return updatedBoardStates.maxByOrNull { if (gameStatus.blackToMove()) it.blackPieceCount else it.whitePieceCount }!!
+    }
+
+    override fun evaluatePosition(board: BoardState, gameStatus: GameStatus): Double {
+        // not used anywhere but would be how a greedy algorithm would evaluate a position
+        return if (gameStatus.blackToMove()) board.pieceDiffScore() else -board.pieceDiffScore()
     }
 }

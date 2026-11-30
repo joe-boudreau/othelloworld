@@ -11,9 +11,13 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sqrt
 import kotlin.random.Random
+import kotlin.time.Duration
+import kotlin.time.TimeSource
+
+data class MoveSearchResult(val move: Int, val completedDepth: Int)
 
 class NegamaxWithAlphaBetaSearch(
-    private val searchDepth: Int,
+    private val searchDepth: Int? = null,
     private val boardEvaluator: BoardEvaluator,
     private val temperature: Double = 0.0,
     randomSeed: Long = 123456789L,
@@ -25,21 +29,25 @@ class NegamaxWithAlphaBetaSearch(
     override val name = NAME
 
     init {
+        require(searchDepth == null || searchDepth >= 0) { "searchDepth must be non-negative" }
         require(temperature >= 0.0 && temperature.isFinite()) {
             "temperature must be finite and non-negative"
         }
     }
 
     private val rng = Random(randomSeed)
-    private var nodesSearched = 0
+
+    override fun selectMove(board: BoardState, gameStatus: GameStatus): BoardState {
+        checkNotNull(searchDepth) { "selectMove requires a searchDepth; use searchMove with a time budget" }
+        val result = searchMove(board, gameStatus, checkDeadline = null)
+        return updateBoardState(board, gameStatus.blackToMove(), result.move)
+    }
 
     /**
      * Returns a deterministic score for this position from Black's perspective.
      * Positive values favour Black and negative values favour White.
      */
-    fun evaluatePosition(board: BoardState, gameStatus: GameStatus): Double {
-        nodesSearched = 0
-
+    override fun evaluatePosition(board: BoardState, gameStatus: GameStatus): Double {
         if (gameStatus.isTerminal()) {
             return boardEvaluator.evaluateBoard(board, gameIsOver = true)
         }
@@ -47,62 +55,117 @@ class NegamaxWithAlphaBetaSearch(
         val currentPlayerScore = negamaxScore(
             board = board,
             gameStatus = gameStatus,
-            depth = searchDepth,
+            depth = checkNotNull(searchDepth) { "evaluatePosition requires a searchDepth" },
         )
         return if (gameStatus.blackToMove()) currentPlayerScore else -currentPlayerScore
     }
 
-    override fun selectMove(board: BoardState, gameStatus: GameStatus): BoardState {
-        nodesSearched = 0
+    /**
+     * Searches within a cooperative time budget, capped by searchDepth if supplied.
+     * A depth of zero means the result is a legal fallback.
+     */
+    fun searchMove(board: BoardState, gameStatus: GameStatus, timeBudget: Duration): MoveSearchResult =
+        searchMove(board, gameStatus, timeBudget, TimeSource.Monotonic)
 
-        val bestMove = if (temperature == 0.0) {
-            chooseBestRootMove(board, gameStatus)
-        } else {
-            chooseRootMoveWithTemperature(board, gameStatus)
+    internal fun searchMove(
+        board: BoardState,
+        gameStatus: GameStatus,
+        timeBudget: Duration,
+        timeSource: TimeSource,
+    ): MoveSearchResult {
+        require(timeBudget.isFinite() && timeBudget >= Duration.ZERO) {
+            "timeBudget must be finite and non-negative"
         }
+        val startedAt = timeSource.markNow()
+        return searchMove(board, gameStatus) {
+            if (startedAt.elapsedNow() >= timeBudget) throw SearchDeadlineReached()
+        }
+    }
 
-        if (bestMove == -1) {
+    private fun searchMove(
+        board: BoardState,
+        gameStatus: GameStatus,
+        checkDeadline: (() -> Unit)?,
+    ): MoveSearchResult {
+        val moves = if (gameStatus.isTerminal()) emptyList() else
+            getNextPossibleMoves(board, gameStatus.blackToMove()).sortedByDescending(this::moveSorter)
+        if (moves.isEmpty() || searchDepth == 0) {
             throw InvalidGameStatusException(board, gameStatus)
         }
 
-        return updateBoardState(board, gameStatus.blackToMove(), bestMove)
+        val maxDepth = minOf(searchDepth ?: board.remainingMoves, board.remainingMoves)
+        var bestMove = moves.first()
+        var completedDepth = 0
+        var completedScores: List<Pair<Int, Double>>? = null
+        try {
+            for (depth in 1..maxDepth) {
+                // Try the previous iteration's best move first to improve pruning.
+                val orderedMoves = if (bestMove != moves.first()) {
+                    listOf(bestMove) + moves.filter { it != bestMove }
+                } else {
+                    moves
+                }
+                val exactScores = temperature > 0.0 && (checkDeadline != null || depth == maxDepth)
+                val iteration = scoreRoot(board, gameStatus, orderedMoves, depth, exactScores, checkDeadline)
+                checkDeadline?.invoke()
+                bestMove = iteration.bestMove
+                completedScores = iteration.scores
+                completedDepth = depth
+            }
+        } catch (_: SearchDeadlineReached) {
+            // Only publish results from an iteration that completed within the budget.
+        }
+
+        val selectedMove = completedScores?.let(::sampleRootMove) ?: bestMove
+        return MoveSearchResult(selectedMove, completedDepth)
     }
+
+    private class SearchDeadlineReached : RuntimeException(null, null, false, false)
+
+    private data class RootSearchResult(
+        val bestMove: Int,
+        val scores: List<Pair<Int, Double>>?,
+    )
 
     /**
      * Selects the best root move without interpreting fail-soft bounds as exact
      * scores. A bound equal to the incumbent cannot replace it; a genuinely
      * better move must produce a strictly greater score.
      */
-    private fun chooseBestRootMove(
+    private fun scoreRoot(
         board: BoardState,
         gameStatus: GameStatus,
-    ): Int {
-        if (searchDepth == 0 || board.remainingMoves == 0) {
-            return -1
-        }
-
+        moves: List<Int>,
+        depth: Int,
+        exactScores: Boolean,
+        checkDeadline: (() -> Unit)?,
+    ): RootSearchResult {
         val blackToMove = gameStatus.blackToMove()
         val nextStatus = if (blackToMove) WHITE_TO_MOVE else BLACK_TO_MOVE
-        var bestMove = -1
+        var bestMove = moves.first()
         var bestScore = Double.NEGATIVE_INFINITY
+        val scores = if (exactScores) mutableListOf<Pair<Int, Double>>() else null
 
-        for (move in getNextPossibleMoves(board, blackToMove).sortedByDescending(this::moveSorter)) {
+        for (move in moves) {
+            checkDeadline?.invoke()
             val updatedBoardState = updateBoardState(board, blackToMove, move)
             val opponentScore = negamaxScore(
                 board = updatedBoardState,
                 gameStatus = nextStatus,
                 alpha = Double.NEGATIVE_INFINITY,
-                beta = -bestScore,
-                depth = searchDepth - 1,
+                beta = if (exactScores) Double.POSITIVE_INFINITY else -bestScore,
+                depth = depth - 1,
+                checkDeadline = checkDeadline,
             )
             val currentMoverScore = -opponentScore
+            scores?.add(move to currentMoverScore)
             if (currentMoverScore > bestScore) {
                 bestMove = move
                 bestScore = currentMoverScore
             }
         }
 
-        return bestMove
+        return RootSearchResult(bestMove, scores)
     }
 
     /**
@@ -113,34 +176,7 @@ class NegamaxWithAlphaBetaSearch(
      * temperature. This makes temperature dimensionless, so multiplying or
      * shifting an evaluator's scores does not change the move probabilities.
      */
-    private fun chooseRootMoveWithTemperature(
-        board: BoardState,
-        gameStatus: GameStatus,
-    ): Int {
-        if (searchDepth == 0 || board.remainingMoves == 0) {
-            return -1
-        }
-
-        val blackToMove = gameStatus.blackToMove()
-        val nextStatus = if (blackToMove) WHITE_TO_MOVE else BLACK_TO_MOVE
-        val moveScores = getNextPossibleMoves(board, blackToMove)
-            .sortedByDescending(this::moveSorter)
-            .map { move ->
-                val updatedBoardState = updateBoardState(board, blackToMove, move)
-                val opponentScore = negamaxScore(
-                    board = updatedBoardState,
-                    gameStatus = nextStatus,
-                    alpha = Double.NEGATIVE_INFINITY,
-                    beta = Double.POSITIVE_INFINITY,
-                    depth = searchDepth - 1,
-                )
-                val currentMoverScore = -opponentScore
-                move to currentMoverScore
-            }
-
-        if (moveScores.isEmpty()) {
-            return -1
-        }
+    private fun sampleRootMove(moveScores: List<Pair<Int, Double>>): Int {
         if (moveScores.size == 1) {
             return moveScores.single().first
         }
@@ -218,9 +254,10 @@ class NegamaxWithAlphaBetaSearch(
         gameStatus: GameStatus,
         alpha: Double = Double.NEGATIVE_INFINITY,
         beta: Double = Double.POSITIVE_INFINITY,
-        depth: Int = searchDepth,
+        depth: Int,
+        checkDeadline: (() -> Unit)? = null,
     ): Double {
-        nodesSearched++
+        checkDeadline?.invoke()
         val blackToMove = gameStatus.blackToMove()
         val color = if (blackToMove) 1 else -1
 
@@ -237,7 +274,7 @@ class NegamaxWithAlphaBetaSearch(
             }
 
             val newGameStatus = if (blackToMove) WHITE_TO_MOVE_BLACK_PASSING else BLACK_TO_MOVE_WHITE_PASSING
-            val score = negamaxScore(board, newGameStatus, -beta, -alpha, depth)
+            val score = negamaxScore(board, newGameStatus, -beta, -alpha, depth, checkDeadline)
             return -1 * score
         }
 
@@ -246,7 +283,7 @@ class NegamaxWithAlphaBetaSearch(
         for (move in orderedMoves) {
             val updatedBoardState = updateBoardState(board, gameStatus.blackToMove(), move)
             val nextStatus = if (blackToMove) WHITE_TO_MOVE else BLACK_TO_MOVE
-            val score = negamaxScore(updatedBoardState, nextStatus, -beta, -newAlpha, depth - 1)
+            val score = negamaxScore(updatedBoardState, nextStatus, -beta, -newAlpha, depth - 1, checkDeadline)
             val currentMoverScore = -1 * score // the current player's motive is to minimize the max score the other player can achieve
             if (currentMoverScore > bestScore) {
                 bestScore = currentMoverScore

@@ -12,8 +12,65 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TestTimeSource
 
 class NegamaxWithAlphaBetaSearchTest {
+
+    @Test
+    fun `timed search keeps the completed depth when the next iteration expires`() {
+        val clock = TestTimeSource()
+        val budget = 10.milliseconds
+        val moves = getNextPossibleMoves(STARTING_STATE, blackToMove = true)
+        val rootScores = scoredStartingMoves()
+        var evaluations = 0
+        val evaluator = object : BoardEvaluator {
+            override fun evaluateBoard(board: BoardState, gameIsOver: Boolean?): Double {
+                if (++evaluations > moves.size) clock += budget
+                return rootScores[board] ?: 0.0
+            }
+        }
+        val search = NegamaxWithAlphaBetaSearch(boardEvaluator = evaluator)
+
+        val result = search.searchMove(STARTING_STATE, BLACK_TO_MOVE, budget, clock)
+
+        assertEquals(1, result.completedDepth)
+        assertEquals(moves.last(), result.move)
+        assertTrue(evaluations > moves.size)
+    }
+
+    @Test
+    fun `timed search returns a legal fallback if no depth completes`() {
+        val search = NegamaxWithAlphaBetaSearch(searchDepth = 3, boardEvaluator = evaluator(emptyMap()))
+
+        val result = search.searchMove(STARTING_STATE, BLACK_TO_MOVE, Duration.ZERO)
+
+        assertEquals(0, result.completedDepth)
+        assertTrue(result.move in getNextPossibleMoves(STARTING_STATE, blackToMove = true))
+    }
+
+    @Test
+    fun `timed search stops at the configured depth when time remains`() {
+        val board = failSoftTieBoard()
+        val search = NegamaxWithAlphaBetaSearch(searchDepth = 4, boardEvaluator = pieceDifferenceEvaluator)
+
+        val result = search.searchMove(board, WHITE_TO_MOVE, 10.milliseconds, TestTimeSource())
+
+        assertEquals(4, result.completedDepth)
+        assertTrue(updateBoardState(board, blackToMove = false, result.move) in bestBoards(board))
+    }
+
+    @Test
+    fun `timed search without a depth cap stops after searching the remaining placements`() {
+        val board = BoardState(whitePositions = 2L, blackPositions = 3L.inv())
+        val search = NegamaxWithAlphaBetaSearch(boardEvaluator = pieceDifferenceEvaluator)
+
+        val result = search.searchMove(board, BLACK_TO_MOVE, 10.milliseconds, TestTimeSource())
+
+        assertEquals(1, result.completedDepth)
+        assertEquals(0, result.move)
+    }
 
     @Test
     fun `zero temperature always chooses the highest scoring move`() {

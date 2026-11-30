@@ -25,4 +25,11 @@ class RandomSelection(private val randomSource: Random = Random.Default): MoveSe
         val chosen = moves.random(randomSource)
         return updateBoardState(board, gameStatus.blackToMove(), chosen)
     }
+
+    override fun evaluatePosition(board: BoardState, gameStatus: GameStatus): Double {
+        // not used anywhere but would be how a random algorithm would evaluate a position (lol)
+        return Random.nextDouble(-1.0, 1.0)
+    }
+
+
 }
