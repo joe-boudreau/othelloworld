@@ -3,8 +3,11 @@ package com.othelloworld.engine
 import com.othelloworld.engine.exceptions.InvalidMoveException
 import com.othelloworld.engine.GameStatus.*
 import com.othelloworld.engine.algorithms.MoveSelectionAlgorithm
+import kotlin.time.Duration
 
 class Engine(private val moveSelectionAlgorithm: MoveSelectionAlgorithm) {
+
+    val algorithmName: String get() = moveSelectionAlgorithm.name
 
     fun getValidMoves(board: BoardState, gameStatus: GameStatus): List<Int> {
         if (gameStatus.isTerminal()) {
@@ -26,8 +29,12 @@ class Engine(private val moveSelectionAlgorithm: MoveSelectionAlgorithm) {
         return updatedBoardState to updatedGameStatus
     }
 
-    fun makeEngineMove(board: BoardState, gameStatus: GameStatus): Pair<BoardState, GameStatus> {
-        val chosenMoveBoardState = moveSelectionAlgorithm.selectMove(board, gameStatus)
+    fun makeEngineMove(
+        board: BoardState,
+        gameStatus: GameStatus,
+        timeBudget: Duration? = null,
+    ): Pair<BoardState, GameStatus> {
+        val chosenMoveBoardState = moveSelectionAlgorithm.selectMove(board, gameStatus, timeBudget)
 
         val updatedGameStatus = getNextGameStatus(chosenMoveBoardState, gameStatus)
 

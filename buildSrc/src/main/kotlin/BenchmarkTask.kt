@@ -2,6 +2,7 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.options.Option
 import org.gradle.process.ExecOperations
@@ -10,10 +11,13 @@ import javax.inject.Inject
 abstract class BenchmarkTask : DefaultTask() {
     private var p1WeightsValue = ""
     private var p2WeightsValue = ""
-    private var p1SearchDepthValue = 7
-    private var p2SearchDepthValue = 7
+    private var p1SearchDepthValue: Int? = null
+    private var p2SearchDepthValue: Int? = null
+    private var maxMoveTimeMillisValue: Long? = null
     private var p1EvaluatorVersionValue = "v3"
     private var p2EvaluatorVersionValue = "v3"
+    private var p1AlgorithmValue = "negamax-alpha-beta"
+    private var p2AlgorithmValue = "negamax-alpha-beta"
 
 
     @get:Inject
@@ -31,12 +35,19 @@ abstract class BenchmarkTask : DefaultTask() {
         get() = p2WeightsValue
 
     @get:Input
-    val p1SearchDepth: Int
+    @get:Optional
+    val p1SearchDepth: Int?
         get() = p1SearchDepthValue
 
     @get:Input
-    val p2SearchDepth: Int
+    @get:Optional
+    val p2SearchDepth: Int?
         get() = p2SearchDepthValue
+
+    @get:Input
+    @get:Optional
+    val maxMoveTimeMillis: Long?
+        get() = maxMoveTimeMillisValue
 
     @get:Input
     val p1EvaluatorVersion: String
@@ -45,6 +56,14 @@ abstract class BenchmarkTask : DefaultTask() {
     @get:Input
     val p2EvaluatorVersion: String
         get() = p2EvaluatorVersionValue
+
+    @get:Input
+    val p1Algorithm: String
+        get() = p1AlgorithmValue
+
+    @get:Input
+    val p2Algorithm: String
+        get() = p2AlgorithmValue
 
     @Option(option = "p1-weights", description = "Path to player 1 weights file")
     fun setP1Weights(value: String) {
@@ -68,6 +87,12 @@ abstract class BenchmarkTask : DefaultTask() {
             ?: throw IllegalArgumentException("--p2-search-depth must be an integer")
     }
 
+    @Option(option = "max-move-time-ms", description = "Per-move search budget in milliseconds for both players (alpha-beta)")
+    fun setMaxMoveTimeMillis(value: String) {
+        maxMoveTimeMillisValue = value.toLongOrNull()?.takeIf { it > 0 }
+            ?: throw IllegalArgumentException("--max-move-time-ms must be a positive integer")
+    }
+
     @Option(option = "p1-evaluator-version", description = "P1 evaluator version")
     fun setP1EvaluatorVersion(value: String) {
         p1EvaluatorVersionValue = value
@@ -76,6 +101,16 @@ abstract class BenchmarkTask : DefaultTask() {
     @Option(option = "p2-evaluator-version", description = "P2 evaluator version")
     fun setP2EvaluatorVersion(value: String) {
         p2EvaluatorVersionValue = value
+    }
+
+    @Option(option = "p1-algorithm", description = "Player 1 algorithm (default: negamax-alpha-beta)")
+    fun setP1Algorithm(value: String) {
+        p1AlgorithmValue = value
+    }
+
+    @Option(option = "p2-algorithm", description = "Player 2 algorithm (default: negamax-alpha-beta)")
+    fun setP2Algorithm(value: String) {
+        p2AlgorithmValue = value
     }
 
     @TaskAction
@@ -94,9 +129,12 @@ abstract class BenchmarkTask : DefaultTask() {
                 p2EvaluatorVersion,
                 p1Weights,
                 p2Weights,
-                p1SearchDepthValue.toString(),
-                p2SearchDepthValue.toString(),
+                p1SearchDepth?.toString().orEmpty(),
+                p2SearchDepth?.toString().orEmpty(),
+                p1Algorithm,
+                p2Algorithm,
             )
+            maxMoveTimeMillis?.let { args(it.toString()) }
         }
     }
 }

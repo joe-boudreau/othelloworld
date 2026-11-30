@@ -6,6 +6,7 @@ import com.othelloworld.engine.exceptions.InvalidGameStatusException
 import com.othelloworld.engine.getNextPossibleMoves
 import com.othelloworld.engine.updateBoardState
 import kotlin.random.Random
+import kotlin.time.Duration
 
 /**
  * Always selects a random move
@@ -17,7 +18,7 @@ class RandomSelection(private val randomSource: Random = Random.Default): MoveSe
     }
     override val name = NAME
 
-    override fun selectMove(board: BoardState, gameStatus: GameStatus): BoardState {
+    override fun selectMove(board: BoardState, gameStatus: GameStatus, timeBudget: Duration?): BoardState {
         val moves = getNextPossibleMoves(board, gameStatus.blackToMove())
         if (moves.isEmpty()) {
             throw InvalidGameStatusException(board, gameStatus)

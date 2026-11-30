@@ -29,13 +29,14 @@ data class BenchmarkRunMetadata(
     val seedPositionCount: Int,
     val gamesPerSeedPosition: Int,
     val totalGames: Int,
+    val maxMoveTimeMillis: Long? = null,
 )
 
 @Serializable
 data class BenchmarkPlayerConfiguration(
     val evaluatorVersion: String,
     val weightsPath: String,
-    val searchDepth: Int,
+    val searchDepth: Int?,
     val moveSelectionAlgorithm: String,
 )
 
@@ -125,6 +126,7 @@ internal data class BenchmarkRunParameters(
     val seedPositionsPath: String,
     val seedPositionCount: Int,
     val gamesPerSeedPosition: Int,
+    val maxMoveTimeMillis: Long? = null,
 )
 
 internal fun buildBenchmarkReport(
@@ -146,6 +148,7 @@ internal fun buildBenchmarkReport(
             seedPositionCount = parameters.seedPositionCount,
             gamesPerSeedPosition = parameters.gamesPerSeedPosition,
             totalGames = gameResults.size,
+            maxMoveTimeMillis = parameters.maxMoveTimeMillis,
         ),
         winPercentages = PlayerColourWinPercentages(
             p1AsBlack = winPercentageTable(gameResults, BenchmarkWinner.P1, playerIsBlack = true),
@@ -298,6 +301,7 @@ class BenchmarkReportWriter(
             <div><dt>Seed positions</dt><dd>${metadata.seedPositionCount}</dd></div>
             <div><dt>Games per position</dt><dd>${metadata.gamesPerSeedPosition}</dd></div>
             <div><dt>Total games</dt><dd>${metadata.totalGames}</dd></div>
+            <div><dt>Max move time</dt><dd>${metadata.maxMoveTimeMillis?.let { "$it ms" } ?: "None"}</dd></div>
             <div><dt>Seed file</dt><dd>${escapeHtml(metadata.seedPositionsPath)}</dd></div>
           </dl>
           <div class="players">
@@ -316,7 +320,7 @@ class BenchmarkReportWriter(
           <dl>
             <div><dt>Evaluator</dt><dd>${escapeHtml(configuration.evaluatorVersion)}</dd></div>
             <div><dt>Weights</dt><dd>${escapeHtml(configuration.weightsPath)}</dd></div>
-            <div><dt>Search depth</dt><dd>${configuration.searchDepth}</dd></div>
+            <div><dt>Search depth</dt><dd>${configuration.searchDepth ?: "Unlimited"}</dd></div>
             <div><dt>Algorithm</dt><dd>${escapeHtml(configuration.moveSelectionAlgorithm)}</dd></div>
           </dl>
         </article>

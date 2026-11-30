@@ -37,9 +37,13 @@ class NegamaxWithAlphaBetaSearch(
 
     private val rng = Random(randomSeed)
 
-    override fun selectMove(board: BoardState, gameStatus: GameStatus): BoardState {
-        checkNotNull(searchDepth) { "selectMove requires a searchDepth; use searchMove with a time budget" }
-        val result = searchMove(board, gameStatus, checkDeadline = null)
+    override fun selectMove(board: BoardState, gameStatus: GameStatus, timeBudget: Duration?): BoardState {
+        val result = if (timeBudget == null) {
+            checkNotNull(searchDepth) { "selectMove requires a search depth or time budget" }
+            searchMove(board, gameStatus, checkDeadline = null)
+        } else {
+            searchMove(board, gameStatus, timeBudget)
+        }
         return updateBoardState(board, gameStatus.blackToMove(), result.move)
     }
 

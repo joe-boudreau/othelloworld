@@ -1,9 +1,11 @@
 package com.othelloworld
 
 import com.othelloworld.engine.BoardState
+import com.othelloworld.engine.Engine
 import com.othelloworld.engine.GameStatus.BLACK_TO_MOVE
 import com.othelloworld.engine.GameStatus.WHITE_TO_MOVE
 import com.othelloworld.engine.STARTING_STATE
+import com.othelloworld.engine.algorithms.EpsilonGreedyWrapper
 import com.othelloworld.engine.algorithms.NegamaxWithAlphaBetaSearch
 import com.othelloworld.engine.evaluation.BoardEvaluator
 import com.othelloworld.engine.getNextPossibleMoves
@@ -17,6 +19,18 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TestTimeSource
 
 class NegamaxWithAlphaBetaSearchTest {
+
+    @Test
+    fun `engine forwards the move budget through an algorithm wrapper`() {
+        val search = NegamaxWithAlphaBetaSearch(boardEvaluator = evaluator(emptyMap()))
+        val engine = Engine(EpsilonGreedyWrapper(search, epsilon = 0.0))
+        val expectedMove = search.searchMove(STARTING_STATE, BLACK_TO_MOVE, Duration.ZERO).move
+
+        assertEquals(
+            engine.makePlayerMove(STARTING_STATE, BLACK_TO_MOVE, expectedMove),
+            engine.makeEngineMove(STARTING_STATE, BLACK_TO_MOVE, Duration.ZERO),
+        )
+    }
 
     @Test
     fun `timed search keeps the completed depth when the next iteration expires`() {

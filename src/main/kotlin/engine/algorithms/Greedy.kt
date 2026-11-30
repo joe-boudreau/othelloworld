@@ -6,6 +6,7 @@ import com.othelloworld.engine.evaluation.pieceDiffScore
 import com.othelloworld.engine.exceptions.InvalidGameStatusException
 import com.othelloworld.engine.getNextPossibleMoves
 import com.othelloworld.engine.updateBoardState
+import kotlin.time.Duration
 
 /**
  * Always selects the move that flips the most number of pieces for the player to move.
@@ -17,7 +18,7 @@ class Greedy: MoveSelectionAlgorithm {
     }
     override val name = NAME
 
-    override fun selectMove(board: BoardState, gameStatus: GameStatus): BoardState {
+    override fun selectMove(board: BoardState, gameStatus: GameStatus, timeBudget: Duration?): BoardState {
         val moves = getNextPossibleMoves(board, gameStatus.blackToMove())
         if (moves.isEmpty()) {
             throw InvalidGameStatusException(board, gameStatus)

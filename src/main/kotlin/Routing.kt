@@ -2,14 +2,11 @@ package com.othelloworld
 
 import com.othelloworld.engine.BoardState
 import com.othelloworld.engine.Engine
+import com.othelloworld.engine.EngineFactory
 import com.othelloworld.engine.GameStatus
 import com.othelloworld.engine.STARTING_STATE
-import com.othelloworld.engine.algorithms.Greedy
-import com.othelloworld.engine.algorithms.MoveSelectionAlgorithm
 import com.othelloworld.engine.algorithms.NegamaxSearch
 import com.othelloworld.engine.algorithms.NegamaxWithAlphaBetaSearch
-import com.othelloworld.engine.algorithms.RandomSelection
-import com.othelloworld.engine.evaluation.v1.V1BoardEvaluator
 import com.othelloworld.engine.exceptions.InvalidMoveException
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -61,7 +58,7 @@ fun Application.configureRouting() {
             post("/api/resume-game") {
                 val params = call.receiveParameters()
                 val board = params.readBoard()
-                val algorithm = params.readAlgorithm(baseSearchDepth)
+                val engine = resolveRequestEngine(params["algorithm"], baseSearchDepth)
                 val gameStatus = params.readGameStatus()
                 val playerColor = params["playerColor"] ?: throw MissingFieldException("playerColor")
                 val playerPlaysAsBlack = when (playerColor) {
@@ -72,11 +69,10 @@ fun Application.configureRouting() {
                 val playerPlaysNext = (playerPlaysAsBlack && gameStatus.blackToMove()) ||
                         (!playerPlaysAsBlack && gameStatus.whiteToMove())
 
-                val engine = Engine(algorithm)
                 call.respondBoard(
                     board = board,
                     status = gameStatus,
-                    algorithm = algorithm.name,
+                    algorithm = engine.algorithmName,
                     validMoves = engine.getValidMoves(board, gameStatus),
                     playerPlaysNext = playerPlaysNext,
                     playerJustPlayed = null,
@@ -86,7 +82,7 @@ fun Application.configureRouting() {
             post("/api/new-game") {
                 val params = call.receiveParameters()
                 val rawColor = params["color"] ?: throw MissingFieldException("color")
-                val algorithm = params.readAlgorithm(baseSearchDepth)
+                val engine = resolveRequestEngine(params["algorithm"], baseSearchDepth)
                 val playerPlaysAsBlack = when (rawColor) {
                     "B" -> true
                     "W" -> false
@@ -94,7 +90,6 @@ fun Application.configureRouting() {
                     else -> throw MissingFieldException("color (must be B, W, or R)")
                 }
 
-                val engine = Engine(algorithm)
                 val initialBoardState = STARTING_STATE
                 val initialGameStatus = params.readGameStatus()
 
@@ -108,7 +103,7 @@ fun Application.configureRouting() {
                 call.respondBoard(
                     board = initialBoardState,
                     status = initialGameStatus,
-                    algorithm = algorithm.name,
+                    algorithm = engine.algorithmName,
                     validMoves = engine.getValidMoves(initialBoardState, initialGameStatus),
                     playerPlaysNext = playerPlaysNext,
                     playerJustPlayed = null, // game just started — no one has played yet
@@ -118,12 +113,11 @@ fun Application.configureRouting() {
             post("/api/player/move") {
                 val params = call.receiveParameters()
                 val board = params.readBoard()
-                val algorithm = params.readAlgorithm(baseSearchDepth)
+                val engine = resolveRequestEngine(params["algorithm"], baseSearchDepth)
                 val gameStatus = params.readGameStatus()
                 val moveSquare = params["square"]?.toIntOrNull() ?: throw MissingFieldException("square")
                 val playerPlaysAsBlack = gameStatus.blackToMove()
 
-                val engine = Engine(algorithm)
 
                 val (newBoard, newStatus) = engine.makePlayerMove(board, gameStatus, moveSquare)
 
@@ -132,7 +126,7 @@ fun Application.configureRouting() {
                 call.respondBoard(
                     board = newBoard,
                     status = newStatus,
-                    algorithm = algorithm.name,
+                    algorithm = engine.algorithmName,
                     validMoves = engine.getValidMoves(newBoard, newStatus),
                     lastMove = findLastMove(board, newBoard),
                     flippedSquares = findFlippedSquares(board, newBoard),
@@ -144,11 +138,10 @@ fun Application.configureRouting() {
             post("/api/computer/move") {
                 val params = call.receiveParameters()
                 val board = params.readBoard()
-                val algorithm = params.readAlgorithm(baseSearchDepth)
+                val engine = resolveRequestEngine(params["algorithm"], baseSearchDepth)
                 val gameStatus = params.readGameStatus()
                 val playerPlaysAsBlack = gameStatus.whiteToMove()
 
-                val engine = Engine(algorithm)
                 val (newBoard, newStatus) = engine.makeEngineMove(board, gameStatus)
 
                 val playerPlaysNext = playerPlaysAsBlack && newStatus.blackToMove() || !playerPlaysAsBlack && newStatus.whiteToMove()
@@ -156,7 +149,7 @@ fun Application.configureRouting() {
                 call.respondBoard(
                     board = newBoard,
                     status = newStatus,
-                    algorithm = algorithm.name,
+                    algorithm = engine.algorithmName,
                     validMoves = engine.getValidMoves(newBoard, newStatus),
                     lastMove = findLastMove(board, newBoard),
                     flippedSquares = findFlippedSquares(board, newBoard),
@@ -171,12 +164,11 @@ fun Application.configureRouting() {
         // paths with the HTMX endpoints above, but the `hx { }` block only matches
         // requests with the HX-Request header, so non-HTMX requests fall through here.
         post("/api/new-game") {
-            val moveSelectionAlgorithm = resolveAlgorithm(call.request.queryParameters["algorithm"], baseSearchDepth)
-            val engine = Engine(moveSelectionAlgorithm)
+            val engine = resolveRequestEngine(call.request.queryParameters["algorithm"], baseSearchDepth)
             call.respond(GameStateResponse.from(
                 board = STARTING_STATE,
                 status = GameStatus.BLACK_TO_MOVE,
-                algorithm = NegamaxSearch.NAME,
+                algorithm = engine.algorithmName,
                 validMoves = engine.getValidMoves(STARTING_STATE, GameStatus.BLACK_TO_MOVE),
             ))
         }
@@ -184,15 +176,14 @@ fun Application.configureRouting() {
         post("/api/player/move") {
             val req = call.receive<PlayerMoveRequest>()
             val board = BoardState(req.whitePositions, req.blackPositions)
-            val algorithm = resolveAlgorithm(req.algorithm, baseSearchDepth)
-            val engine = Engine(algorithm)
+            val engine = resolveRequestEngine(req.algorithm, baseSearchDepth)
 
             val (newBoard, newStatus) = engine.makePlayerMove(board, req.status, req.square)
 
             call.respond(GameStateResponse.from(
                 board = newBoard,
                 status = newStatus,
-                algorithm = algorithm.name,
+                algorithm = engine.algorithmName,
                 validMoves = engine.getValidMoves(newBoard, newStatus),
                 lastMove = findLastMove(board, newBoard),
                 flippedSquares = findFlippedSquares(board, newBoard),
@@ -202,15 +193,14 @@ fun Application.configureRouting() {
         post("/api/computer/move") {
             val req = call.receive<ComputerMoveRequest>()
             val board = BoardState(req.whitePositions, req.blackPositions)
-            val algorithm = resolveAlgorithm(req.algorithm, baseSearchDepth)
-            val engine = Engine(algorithm)
+            val engine = resolveRequestEngine(req.algorithm, baseSearchDepth)
 
             val (newBoard, newStatus) = engine.makeEngineMove(board, req.status)
 
             call.respond(GameStateResponse.from(
                 board = newBoard,
                 status = newStatus,
-                algorithm = algorithm.name,
+                algorithm = engine.algorithmName,
                 validMoves = engine.getValidMoves(newBoard, newStatus),
                 lastMove = findLastMove(board, newBoard),
                 flippedSquares = findFlippedSquares(board, newBoard),
@@ -288,19 +278,15 @@ private fun Parameters.readGameStatus(): GameStatus {
     return GameStatus.valueOf(status)
 }
 
-private fun Parameters.readAlgorithm(baseSearchDepth: Int): MoveSelectionAlgorithm =
-    resolveAlgorithm(this["algorithm"], baseSearchDepth)
-
 class MissingFieldException(field: String) : Exception("Missing or invalid field: $field")
 
-private fun resolveAlgorithm(name: String?, baseSearchDepth: Int): MoveSelectionAlgorithm {
-    val boardEvaluator = V1BoardEvaluator()
-    return when (name) {
-        null, NegamaxSearch.NAME -> NegamaxSearch(baseSearchDepth, boardEvaluator)
-        RandomSelection.NAME -> RandomSelection()
-        Greedy.NAME -> Greedy()
-        NegamaxWithAlphaBetaSearch.NAME -> NegamaxWithAlphaBetaSearch(baseSearchDepth + 4, boardEvaluator)
-        else -> throw MissingFieldException("algorithm (unknown: $name)")
+private fun resolveRequestEngine(name: String?, baseSearchDepth: Int): Engine {
+    val algorithm = name ?: NegamaxSearch.NAME
+    val depth = if (algorithm == NegamaxWithAlphaBetaSearch.NAME) baseSearchDepth + 4 else baseSearchDepth
+    return try {
+        EngineFactory.create(algorithm, depth)
+    } catch (_: IllegalArgumentException) {
+        throw MissingFieldException("algorithm (unknown: $algorithm)")
     }
 }
 

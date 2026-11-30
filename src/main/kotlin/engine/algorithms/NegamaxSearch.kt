@@ -7,6 +7,7 @@ import com.othelloworld.engine.evaluation.BoardEvaluator
 import com.othelloworld.engine.exceptions.InvalidGameStatusException
 import com.othelloworld.engine.getNextPossibleMoves
 import com.othelloworld.engine.updateBoardState
+import kotlin.time.Duration
 
 class NegamaxSearch(private val searchDepth: Int, private val boardEvaluator: BoardEvaluator): MoveSelectionAlgorithm {
 
@@ -17,7 +18,8 @@ class NegamaxSearch(private val searchDepth: Int, private val boardEvaluator: Bo
 
     private var nodesSearched = 0
 
-    override fun selectMove(board: BoardState, gameStatus: GameStatus): BoardState {
+    override fun selectMove(board: BoardState, gameStatus: GameStatus, timeBudget: Duration?): BoardState {
+        require(timeBudget == null) { "negamax does not support a time budget" }
         nodesSearched = 0 // reset
         val (bestMove, _) = getBestMove(board, gameStatus)
 

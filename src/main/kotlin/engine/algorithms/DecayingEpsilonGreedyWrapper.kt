@@ -2,6 +2,7 @@ package com.othelloworld.engine.algorithms
 
 import com.othelloworld.engine.BoardState
 import com.othelloworld.engine.GameStatus
+import kotlin.time.Duration
 import kotlin.math.pow
 
 class DecayingEpsilonGreedyWrapper(
@@ -20,7 +21,8 @@ class DecayingEpsilonGreedyWrapper(
 
     override fun selectMove(
         board: BoardState,
-        gameStatus: GameStatus
+        gameStatus: GameStatus,
+        timeBudget: Duration?,
     ): BoardState {
         val rand = rng.nextDouble()
 
@@ -29,9 +31,9 @@ class DecayingEpsilonGreedyWrapper(
         val epsilon = floorEpsilon + ((initialEpsilon-floorEpsilon) * epsilonDecayFactor.pow(moveNumber))
 
         return if (rand < epsilon) {
-            randomSelectionAlgorithm.selectMove(board, gameStatus)
+            randomSelectionAlgorithm.selectMove(board, gameStatus, timeBudget)
         } else {
-            internalSelectionAlgorithm.selectMove(board, gameStatus)
+            internalSelectionAlgorithm.selectMove(board, gameStatus, timeBudget)
         }
     }
 
