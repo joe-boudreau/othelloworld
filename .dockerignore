@@ -1,0 +1,9 @@
+.git
+.gradle
+.kotlin
+.idea
+**/build
+benchmark/results
+data
+training
+**/__pycache__

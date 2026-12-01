@@ -30,6 +30,20 @@ data class BenchmarkRunMetadata(
     val gamesPerSeedPosition: Int,
     val totalGames: Int,
     val maxMoveTimeMillis: Long? = null,
+    val workerResources: BenchmarkWorkerResources? = null,
+)
+
+@Serializable
+data class BenchmarkWorkerResources(
+    val image: String,
+    val imageId: String,
+    val cpu: Int,
+    val cpuLimit: Int,
+    val memoryMiB: Int,
+    val javaHeapMiB: Int,
+    val warmupRequestsPerWorker: Int,
+    val responseGraceMillis: Long,
+    val untimedResponseTimeoutMillis: Long,
 )
 
 @Serializable
@@ -102,7 +116,7 @@ data class OutcomeCounts(
 data class PlayerStats(
     val averageWinPercent: Double,
     val averagePieceRatioPercent: Double,
-    val averageTotalMoves: Double,
+    val averageTotalMoves: Double?,
 )
 
 internal enum class BenchmarkWinner {
@@ -127,6 +141,7 @@ internal data class BenchmarkRunParameters(
     val seedPositionCount: Int,
     val gamesPerSeedPosition: Int,
     val maxMoveTimeMillis: Long? = null,
+    val workerResources: BenchmarkWorkerResources? = null,
 )
 
 internal fun buildBenchmarkReport(
@@ -149,6 +164,7 @@ internal fun buildBenchmarkReport(
             gamesPerSeedPosition = parameters.gamesPerSeedPosition,
             totalGames = gameResults.size,
             maxMoveTimeMillis = parameters.maxMoveTimeMillis,
+            workerResources = parameters.workerResources,
         ),
         winPercentages = PlayerColourWinPercentages(
             p1AsBlack = winPercentageTable(gameResults, BenchmarkWinner.P1, playerIsBlack = true),
@@ -228,7 +244,7 @@ private fun playerStats(
         averagePieceRatioPercent = gameResults.map {
             if (winner == BenchmarkWinner.P1) it.p1PieceRatioPercent else it.p2PieceRatioPercent
         }.average(),
-        averageTotalMoves = gameResults.map { it.totalMoves }.average(),
+        averageTotalMoves = if (wins.isEmpty()) null else wins.sumOf { it.totalMoves }.toDouble() / wins.size,
     )
 }
 
@@ -272,10 +288,10 @@ class BenchmarkReportWriter(
         appendLine("<main>")
         appendLine("<header class=\"masthead\">")
         appendLine("<div class=\"mark\"><span></span><span></span></div>")
-        appendLine("<div><h1>Othello benchmark report</h1>")
-        appendLine("<p>Paired play across ${report.metadata.seedPositionCount} curated positions</p></div>")
+        appendLine("<h1>Othello benchmark report</h1>")
         appendLine("</header>")
         appendLine(metadataHtml(report.metadata))
+        appendLine(engineConfigurationHtml(report.metadata))
         appendLine("<section><h2>Win rates by starting position</h2>")
         appendLine("<p class=\"section-note\">Each value is the share of games won by that player while playing the stated colour.</p>")
         appendLine("<div class=\"table-grid\">")
@@ -292,39 +308,46 @@ class BenchmarkReportWriter(
     }
 
     private fun metadataHtml(metadata: BenchmarkRunMetadata): String = """
-        <section class="metadata">
-          <h2>Run metadata</h2>
-          <dl>
-            <div><dt>Started</dt><dd>${escapeHtml(metadata.startedAt)}</dd></div>
-            <div><dt>Completed</dt><dd>${escapeHtml(metadata.completedAt)}</dd></div>
-            <div><dt>Duration</dt><dd>${formatDuration(metadata.durationMillis)}</dd></div>
-            <div><dt>Seed positions</dt><dd>${metadata.seedPositionCount}</dd></div>
-            <div><dt>Games per position</dt><dd>${metadata.gamesPerSeedPosition}</dd></div>
-            <div><dt>Total games</dt><dd>${metadata.totalGames}</dd></div>
-            <div><dt>Max move time</dt><dd>${metadata.maxMoveTimeMillis?.let { "$it ms" } ?: "None"}</dd></div>
-            <div><dt>Seed file</dt><dd>${escapeHtml(metadata.seedPositionsPath)}</dd></div>
-          </dl>
-          <div class="players">
-            ${playerConfigurationHtml("Player 1", metadata.player1)}
-            ${playerConfigurationHtml("Player 2", metadata.player2)}
-          </div>
-        </section>
+        <dl class="run-details">
+          <div><dt>Started</dt><dd>${formatTimestamp(metadata.startedAt)}</dd></div>
+          <div><dt>Completed</dt><dd>${formatTimestamp(metadata.completedAt)}</dd></div>
+          <div><dt>Duration</dt><dd>${formatDuration(metadata.durationMillis)}</dd></div>
+          <div><dt>Total games</dt><dd>${metadata.totalGames}</dd></div>
+          <div><dt>Seed file</dt><dd>${escapeHtml(metadata.seedPositionsPath)}</dd></div>
+        </dl>
     """.trimIndent()
 
-    private fun playerConfigurationHtml(
-        label: String,
-        configuration: BenchmarkPlayerConfiguration,
-    ): String = """
-        <article>
-          <h3>$label</h3>
-          <dl>
-            <div><dt>Evaluator</dt><dd>${escapeHtml(configuration.evaluatorVersion)}</dd></div>
-            <div><dt>Weights</dt><dd>${escapeHtml(configuration.weightsPath)}</dd></div>
-            <div><dt>Search depth</dt><dd>${configuration.searchDepth ?: "Unlimited"}</dd></div>
-            <div><dt>Algorithm</dt><dd>${escapeHtml(configuration.moveSelectionAlgorithm)}</dd></div>
-          </dl>
-        </article>
-    """.trimIndent()
+    private fun engineConfigurationHtml(metadata: BenchmarkRunMetadata): String = buildString {
+        val p1 = metadata.player1
+        val p2 = metadata.player2
+        val resources = metadata.workerResources
+        val cpu = resources?.let { "${it.cpuLimit} CPU (logical CPU ${it.cpu})" } ?: "Unspecified"
+        val memory = resources?.let { "${it.memoryMiB} MiB" } ?: "Unspecified"
+        val heap = resources?.let { "${it.javaHeapMiB} MiB" } ?: "Unspecified"
+        val moveTime = metadata.maxMoveTimeMillis?.let { "$it ms" } ?: "Unlimited"
+
+        fun row(label: String, player1Value: String, player2Value: String = player1Value) {
+            appendLine(
+                "<tr><th scope=\"row\">$label</th><td>${escapeHtml(player1Value)}</td>" +
+                    "<td>${escapeHtml(player2Value)}</td></tr>"
+            )
+        }
+
+        appendLine("<section class=\"engine-configuration\" aria-labelledby=\"engine-configuration-title\">")
+        appendLine("<h2 id=\"engine-configuration-title\">Engine Configuration</h2>")
+        appendLine("<div class=\"table-scroll\"><table aria-labelledby=\"engine-configuration-title\">")
+        appendLine("<thead><tr><th scope=\"col\">Setting</th><th scope=\"col\">Player 1</th><th scope=\"col\">Player 2</th></tr></thead>")
+        appendLine("<tbody>")
+        row("CPU", cpu)
+        row("Memory", memory)
+        row("Java heap limit", heap)
+        row("Max time per move", moveTime)
+        row("Max search depth", p1.searchDepth?.toString() ?: "Unlimited", p2.searchDepth?.toString() ?: "Unlimited")
+        row("Algorithm", p1.moveSelectionAlgorithm, p2.moveSelectionAlgorithm)
+        row("Evaluator version", p1.evaluatorVersion, p2.evaluatorVersion)
+        row("Weights file", p1.weightsPath.ifBlank { "None" }, p2.weightsPath.ifBlank { "None" })
+        appendLine("</tbody></table></div></section>")
+    }
 
     private fun winPercentageTableHtml(
         title: String,
@@ -356,7 +379,14 @@ class BenchmarkReportWriter(
                     "<td>${row.p1Wins}</td><td>${row.p2Wins}</td><td>${row.draws}</td></tr>"
             )
         }
-        appendLine("</tbody></table></div></section>")
+        val phases = listOf(results.early, results.mid, results.late)
+        appendLine("</tbody><tfoot>")
+        appendLine(
+            "<tr><th scope=\"row\">Total</th>" +
+                "<td>${phases.sumOf { it.p1Wins }}</td><td>${phases.sumOf { it.p2Wins }}</td>" +
+                "<td>${phases.sumOf { it.draws }}</td></tr>"
+        )
+        appendLine("</tfoot></table></div></section>")
     }
 
     private fun playerStatsHtml(p1Stats: PlayerStats, p2Stats: PlayerStats): String = """
@@ -374,7 +404,7 @@ class BenchmarkReportWriter(
           <dl>
             <div><dt>Average win %</dt><dd>${formatPercent(stats.averageWinPercent)}</dd></div>
             <div><dt>Average piece ratio</dt><dd>${formatPercent(stats.averagePieceRatioPercent)}</dd></div>
-            <div><dt>Average total moves</dt><dd>${formatNumber(stats.averageTotalMoves)}</dd></div>
+            <div><dt>Average moves in wins</dt><dd>${stats.averageTotalMoves?.let(::formatNumber) ?: "N/A"}</dd></div>
           </dl>
         </article>
     """.trimIndent()
@@ -383,6 +413,13 @@ class BenchmarkReportWriter(
         private val FILE_TIMESTAMP_FORMATTER = DateTimeFormatter
             .ofPattern("yyyyMMdd'T'HHmmssSSS'Z'")
             .withZone(ZoneOffset.UTC)
+
+        private val REPORT_TIMESTAMP_FORMATTER = DateTimeFormatter
+            .ofPattern("uuuu-MM-dd HH:mm:ss 'UTC'", Locale.ROOT)
+            .withZone(ZoneOffset.UTC)
+
+        private fun formatTimestamp(value: String): String =
+            REPORT_TIMESTAMP_FORMATTER.format(Instant.parse(value))
 
         private val STRENGTH_LABELS = listOf(
             StrengthCategory.STRONG_BLACK to "Strong Black advantage",
@@ -431,7 +468,6 @@ class BenchmarkReportWriter(
               --board: #174f38;
               --board-deep: #0d3525;
               --line: #c9cec5;
-              --gold: #b68a35;
               --high: #d8ebdf;
               --low: #efe0d8;
               --even: #ece9dc;
@@ -447,7 +483,6 @@ class BenchmarkReportWriter(
             main { width: min(1500px, calc(100% - 48px)); margin: 0 auto; padding: 48px 0 72px; }
             .masthead { display: flex; align-items: center; gap: 22px; border-bottom: 5px solid var(--board); padding-bottom: 24px; }
             .masthead h1 { margin: 0; font-family: Charter, "Bitstream Charter", "Sitka Text", Georgia, serif; font-size: clamp(2rem, 5vw, 4.25rem); line-height: 1; letter-spacing: -0.04em; }
-            .masthead p { margin: 10px 0 0; color: var(--muted); font-size: 1.05rem; }
             .mark { display: grid; grid-template-columns: repeat(2, 35px); padding: 9px; background: var(--board); border: 3px solid var(--board-deep); }
             .mark span { width: 35px; aspect-ratio: 1; border-radius: 50%; background: #fdfcf7; border: 2px solid #0b110d; }
             .mark span:last-child { background: #101411; }
@@ -455,15 +490,14 @@ class BenchmarkReportWriter(
             h2 { margin: 0 0 14px; font-family: Charter, "Bitstream Charter", "Sitka Text", Georgia, serif; font-size: 1.65rem; }
             h3 { margin: 0 0 12px; font-size: 1rem; }
             .section-note { margin: -6px 0 20px; color: var(--muted); }
-            .metadata { border-bottom: 1px solid var(--line); padding-bottom: 34px; }
             dl { margin: 0; }
-            .metadata > dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 24px; }
+            .run-details { margin-top: 24px; display: grid; gap: 8px; }
+            .run-details > div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 12px; align-items: baseline; }
+            .run-details dt { font-size: .85rem; }
+            .run-details dd { margin: 0; }
             dl div { min-width: 0; }
             dt { color: var(--muted); font-size: .78rem; font-weight: 650; }
             dd { margin: 3px 0 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-            .players { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; margin-top: 26px; }
-            .players article { border-left: 5px solid var(--gold); padding: 4px 0 4px 16px; }
-            .players dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
             .table-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; }
             .report-table { min-width: 0; }
             .table-scroll { overflow-x: auto; border-top: 3px solid var(--board); }
@@ -472,6 +506,17 @@ class BenchmarkReportWriter(
             thead th { background: var(--board); color: white; font-size: .72rem; line-height: 1.2; vertical-align: bottom; }
             th:first-child { text-align: left; white-space: nowrap; }
             tbody th { font-weight: 650; }
+            tfoot th, tfoot td { border-top: 2px solid var(--board); font-weight: 650; }
+            .engine-configuration { max-width: 960px; margin-top: 32px; }
+            .engine-configuration table { table-layout: fixed; }
+            .engine-configuration th, .engine-configuration td {
+              text-align: left;
+              vertical-align: top;
+              white-space: normal;
+              overflow-wrap: anywhere;
+            }
+            .engine-configuration thead th:first-child { width: 26%; }
+            .engine-configuration tbody td + td { border-left: 1px solid var(--line); }
             td.win-high { background: var(--high); }
             td.win-low { background: var(--low); }
             td.win-even { background: var(--even); }
@@ -482,14 +527,14 @@ class BenchmarkReportWriter(
             .stats dt { color: #c6d9cf; }
             .stats dd { font-family: Charter, "Bitstream Charter", "Sitka Text", Georgia, serif; font-size: 1.45rem; }
             @media (max-width: 980px) {
-              .table-grid, .players, .stats-grid { grid-template-columns: 1fr; }
+              .table-grid, .stats-grid { grid-template-columns: 1fr; }
             }
             @media (max-width: 620px) {
               main { width: min(100% - 24px, 1500px); padding-top: 24px; }
               .masthead { align-items: flex-start; }
               .mark { grid-template-columns: repeat(2, 24px); }
               .mark span { width: 24px; }
-              .players dl, .stats dl { grid-template-columns: 1fr; }
+              .stats dl { grid-template-columns: 1fr; }
             }
         """.trimIndent()
     }

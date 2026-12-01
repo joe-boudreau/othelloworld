@@ -38,10 +38,39 @@ The expected SHA-256 for `seed-positions.csv` is:
 Changing the positions, reference weights, or generation recipe should create
 a new benchmark version rather than silently replacing v1.
 
+## Run the benchmark
+
+With Docker running, build the shared worker image once for the code revision
+you want to test.
+
+```sh
+docker build -t othelloworld:benchmark .
+./gradlew benchmark \
+  --p1-weights=weights/v3_evaluator/weights_v4_candidate-alpha-1.json \
+  --p2-weights=weights/v3_evaluator/weights_v3.json \
+  --max-move-time-ms=100
+```
+
+Both players use the same image. The runner starts two containers, mounts each
+player's weights read-only, and sends one move request at a time over
+stdin/stdout. Changes to algorithms, evaluators, or weights use the existing
+image. Rebuild the image when the engine or worker code changes. Use
+`--worker-image` to select a different locally built image.
+
+By default, each worker is capped at one CPU and 512 MiB of memory with swap
+disabled and a 256 MiB Java heap. Both workers use logical CPU 0 on the Docker
+host. Use `--worker-cpu` to choose another logical CPU or
+`--worker-memory-mib` to change the per-worker memory cap. The heap cap is half
+the selected memory limit. Both run the same warm-up positions before scoring.
+Timed moves get a 250 ms response allowance beyond the configured search
+budget. Fixed-depth moves have a five-minute response deadline. A failed
+worker or illegal move aborts the run and triggers worker cleanup.
+
 ## Benchmark reports
 
 Each successful benchmark run writes a matching HTML and JSON report to
 `benchmark/results/`. Both use the base name
 `benchmark-report-<UTC timestamp>` and contain the player evaluator versions,
-weights paths, search depths, seed-position metadata, phase/category win-rate
-tables, overall outcomes, and player summary statistics.
+weights paths, search depths, the Docker image ID and worker limits,
+seed-position metadata, phase/category win-rate tables, overall outcomes, and
+player summary statistics.

@@ -17,3 +17,5 @@ out/
 .DS_Store
 Thumbs.db
 /build-push-to-dockerhub.sh
+
+benchmark/results/

@@ -18,6 +18,9 @@ abstract class BenchmarkTask : DefaultTask() {
     private var p2EvaluatorVersionValue = "v3"
     private var p1AlgorithmValue = "negamax-alpha-beta"
     private var p2AlgorithmValue = "negamax-alpha-beta"
+    private var workerImageValue = "othelloworld:benchmark"
+    private var workerCpuValue = 0
+    private var workerMemoryMiBValue = 512
 
 
     @get:Inject
@@ -64,6 +67,18 @@ abstract class BenchmarkTask : DefaultTask() {
     @get:Input
     val p2Algorithm: String
         get() = p2AlgorithmValue
+
+    @get:Input
+    val workerImage: String
+        get() = workerImageValue
+
+    @get:Input
+    val workerCpu: Int
+        get() = workerCpuValue
+
+    @get:Input
+    val workerMemoryMiB: Int
+        get() = workerMemoryMiBValue
 
     @Option(option = "p1-weights", description = "Path to player 1 weights file")
     fun setP1Weights(value: String) {
@@ -113,6 +128,23 @@ abstract class BenchmarkTask : DefaultTask() {
         p2AlgorithmValue = value
     }
 
+    @Option(option = "worker-image", description = "Local Docker image for both workers (default: othelloworld:benchmark)")
+    fun setWorkerImage(value: String) {
+        workerImageValue = value
+    }
+
+    @Option(option = "worker-cpu", description = "Logical CPU shared by both workers (default: 0)")
+    fun setWorkerCpu(value: String) {
+        workerCpuValue = value.toIntOrNull()?.takeIf { it >= 0 }
+            ?: throw IllegalArgumentException("--worker-cpu must be a non-negative integer")
+    }
+
+    @Option(option = "worker-memory-mib", description = "Memory cap per worker in MiB (default: 512)")
+    fun setWorkerMemoryMiB(value: String) {
+        workerMemoryMiBValue = value.toIntOrNull()?.takeIf { it >= 128 }
+            ?: throw IllegalArgumentException("--worker-memory-mib must be at least 128")
+    }
+
     @TaskAction
     fun runBenchmark() {
 
@@ -133,8 +165,11 @@ abstract class BenchmarkTask : DefaultTask() {
                 p2SearchDepth?.toString().orEmpty(),
                 p1Algorithm,
                 p2Algorithm,
+                maxMoveTimeMillis?.toString().orEmpty(),
+                workerImage,
+                workerCpu.toString(),
+                workerMemoryMiB.toString(),
             )
-            maxMoveTimeMillis?.let { args(it.toString()) }
         }
     }
 }

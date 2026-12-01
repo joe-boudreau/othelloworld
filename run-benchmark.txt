@@ -1,6 +1,11 @@
+docker build -t othelloworld:benchmark .
+
 ./gradlew benchmark \
   --p1-weights=weights/v3_evaluator/weights_v4_candidate-alpha-1.json \
   --p2-weights=weights/v3_evaluator/weights_v3.json \
   --p1-evaluator-version=v3 \
   --p2-evaluator-version=v3 \
-  --max-move-time-ms=1
+  --max-move-time-ms=1 \
+  --worker-image=othelloworld:benchmark \
+  --worker-cpu=1 \
+  --worker-memory-mib=1024
