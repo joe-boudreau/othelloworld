@@ -9,8 +9,8 @@ import org.gradle.process.ExecOperations
 import javax.inject.Inject
 
 abstract class BenchmarkTask : DefaultTask() {
-    private var p1WeightsValue = ""
-    private var p2WeightsValue = ""
+    private var p1WeightsValue: String? = null
+    private var p2WeightsValue: String? = null
     private var p1SearchDepthValue: Int? = null
     private var p2SearchDepthValue: Int? = null
     private var maxMoveTimeMillisValue: Long? = null
@@ -32,11 +32,13 @@ abstract class BenchmarkTask : DefaultTask() {
     abstract val runtimeClasspath: ConfigurableFileCollection
 
     @get:Input
-    val p1Weights: String
+    @get:Optional
+    val p1Weights: String?
         get() = p1WeightsValue
 
     @get:Input
-    val p2Weights: String
+    @get:Optional
+    val p2Weights: String?
         get() = p2WeightsValue
 
     @get:Input
@@ -170,11 +172,8 @@ abstract class BenchmarkTask : DefaultTask() {
 
     @TaskAction
     fun runBenchmark() {
-
         require(p1EvaluatorVersion.isNotBlank()) { "Provide --p1-evaluator-version=<version>" }
         require(p2EvaluatorVersion.isNotBlank()) { "Provide --p2-evaluator-version=<version>" }
-        require(p1Weights.isNotBlank()) { "Provide --p1-weights=<path>" }
-        require(p2Weights.isNotBlank()) { "Provide --p2-weights=<path>" }
 
         execOperations.javaexec {
             classpath = runtimeClasspath

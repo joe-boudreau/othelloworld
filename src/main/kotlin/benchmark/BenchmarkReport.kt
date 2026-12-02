@@ -55,7 +55,7 @@ data class BenchmarkWorkerResources(
 @Serializable
 data class BenchmarkPlayerConfiguration(
     val evaluatorVersion: String,
-    val weightsPath: String,
+    val weightsPath: String?,
     val searchDepth: Int?,
     val moveSelectionAlgorithm: String,
     val workerImage: BenchmarkWorkerImage? = null,
@@ -358,7 +358,7 @@ class BenchmarkReportWriter(
         row("Max search depth", p1.searchDepth?.toString() ?: "Unlimited", p2.searchDepth?.toString() ?: "Unlimited")
         row("Algorithm", p1.moveSelectionAlgorithm, p2.moveSelectionAlgorithm)
         row("Evaluator version", p1.evaluatorVersion, p2.evaluatorVersion)
-        row("Weights file", p1.weightsPath.ifBlank { "None" }, p2.weightsPath.ifBlank { "None" })
+        row("Weights file", (p1.weightsPath ?: "").ifBlank{ "None" }, (p2.weightsPath ?: "").ifBlank{ "None" })
         appendLine("</tbody></table></div></section>")
     }
 

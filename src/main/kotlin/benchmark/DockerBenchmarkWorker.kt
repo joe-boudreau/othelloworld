@@ -140,14 +140,15 @@ private fun workerCommand(
         "--memory=${resources.memoryMiB}m", "--memory-swap=${resources.memoryMiB}m",
         "--entrypoint", "java",
     ))
-    val weightsPath = if (player.evaluatorVersion == "v1") "" else {
-        val weights = File(player.weightsPath).canonicalFile
+    val weightsPath = player.weightsPath?.let {
+        val weights = File(it).canonicalFile
         require(weights.isFile) { "Weights file does not exist: $weights" }
         val source = "source=${weights.path}".replace("\"", "\"\"")
         val target = "/benchmark-weights.json"
         addAll(listOf("--mount", "type=bind,\"$source\",target=$target,readonly"))
         target
-    }
+    } ?: ""
+
     addAll(listOf(
         requireNotNull(player.workerImage) { "Worker image must be resolved before launch" }.id,
         "-Xmx${resources.javaHeapMiB}m", "-XX:ActiveProcessorCount=${resources.cpuLimit}",

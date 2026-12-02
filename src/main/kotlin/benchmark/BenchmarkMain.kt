@@ -16,14 +16,12 @@ import kotlin.time.DurationUnit
 import kotlin.time.TimeSource
 
 fun main(args: Array<String>) {
-    require(args.size in 4..14) {
+    require(args.size in 2..14) {
         "Expected: " +
             "<p1 evaluator version> " +
             "<p2 evaluator version> " +
-            "<player 1 weights path> " +
-            "<player 2 weights path> " +
-            "[p1 search depth] [p2 search depth] [p1 algorithm] [p2 algorithm] [max move time in ms] " +
-            "[first worker CPU] [worker memory in MiB] [p1 worker image] [p2 worker image] [worker CPU count]"
+            "[p1 search depth] [p2 search depth] [p1 algorithm] [p2 algorithm] [player 1 weights path] [player 2 weights path]" +
+            "[max move time in ms] [first worker CPU] [worker memory in MiB] [p1 worker image] [p2 worker image] [worker CPU count]"
     }
 
     val p1EvaluatorVersion = args[0]
