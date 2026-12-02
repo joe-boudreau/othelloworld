@@ -18,8 +18,10 @@ abstract class BenchmarkTask : DefaultTask() {
     private var p2EvaluatorVersionValue = "v3"
     private var p1AlgorithmValue = "negamax-alpha-beta"
     private var p2AlgorithmValue = "negamax-alpha-beta"
-    private var workerImageValue = "othelloworld:benchmark"
+    private var p1WorkerImageValue = "othelloworld:benchmark"
+    private var p2WorkerImageValue = "othelloworld:benchmark"
     private var workerCpuValue = 0
+    private var workerCpusValue = 1
     private var workerMemoryMiBValue = 512
 
 
@@ -69,12 +71,20 @@ abstract class BenchmarkTask : DefaultTask() {
         get() = p2AlgorithmValue
 
     @get:Input
-    val workerImage: String
-        get() = workerImageValue
+    val p1WorkerImage: String
+        get() = p1WorkerImageValue
+
+    @get:Input
+    val p2WorkerImage: String
+        get() = p2WorkerImageValue
 
     @get:Input
     val workerCpu: Int
         get() = workerCpuValue
+
+    @get:Input
+    val workerCpus: Int
+        get() = workerCpusValue
 
     @get:Input
     val workerMemoryMiB: Int
@@ -128,15 +138,28 @@ abstract class BenchmarkTask : DefaultTask() {
         p2AlgorithmValue = value
     }
 
-    @Option(option = "worker-image", description = "Local Docker image for both workers (default: othelloworld:benchmark)")
-    fun setWorkerImage(value: String) {
-        workerImageValue = value
+    @Option(option = "p1-worker-image", description = "Local Docker image for player 1 (default: othelloworld:benchmark)")
+    fun setP1WorkerImage(value: String) {
+        require(value.isNotBlank()) { "--p1-worker-image must be a local Docker image reference" }
+        p1WorkerImageValue = value
     }
 
-    @Option(option = "worker-cpu", description = "Logical CPU shared by both workers (default: 0)")
+    @Option(option = "p2-worker-image", description = "Local Docker image for player 2 (default: othelloworld:benchmark)")
+    fun setP2WorkerImage(value: String) {
+        require(value.isNotBlank()) { "--p2-worker-image must be a local Docker image reference" }
+        p2WorkerImageValue = value
+    }
+
+    @Option(option = "worker-cpu", description = "First logical CPU in the range shared by both workers (default: 0)")
     fun setWorkerCpu(value: String) {
         workerCpuValue = value.toIntOrNull()?.takeIf { it >= 0 }
             ?: throw IllegalArgumentException("--worker-cpu must be a non-negative integer")
+    }
+
+    @Option(option = "worker-cpus", description = "Number of logical CPUs available to each worker (default: 1)")
+    fun setWorkerCpus(value: String) {
+        workerCpusValue = value.toIntOrNull()?.takeIf { it > 0 }
+            ?: throw IllegalArgumentException("--worker-cpus must be a positive integer")
     }
 
     @Option(option = "worker-memory-mib", description = "Memory cap per worker in MiB (default: 512)")
@@ -166,9 +189,11 @@ abstract class BenchmarkTask : DefaultTask() {
                 p1Algorithm,
                 p2Algorithm,
                 maxMoveTimeMillis?.toString().orEmpty(),
-                workerImage,
                 workerCpu.toString(),
                 workerMemoryMiB.toString(),
+                p1WorkerImage,
+                p2WorkerImage,
+                workerCpus.toString(),
             )
         }
     }

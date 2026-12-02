@@ -35,8 +35,8 @@ data class BenchmarkRunMetadata(
 
 @Serializable
 data class BenchmarkWorkerResources(
-    val image: String,
-    val imageId: String,
+    val image: String? = null,
+    val imageId: String? = null,
     val cpu: Int,
     val cpuLimit: Int,
     val memoryMiB: Int,
@@ -44,7 +44,13 @@ data class BenchmarkWorkerResources(
     val warmupRequestsPerWorker: Int,
     val responseGraceMillis: Long,
     val untimedResponseTimeoutMillis: Long,
-)
+) {
+    internal val cpuSet: String
+        get() = if (cpuLimit == 1) cpu.toString() else "$cpu-${cpu.toLong() + cpuLimit - 1}"
+
+    internal val cpuDescription: String
+        get() = if (cpuLimit == 1) "1 CPU (logical CPU $cpu)" else "$cpuLimit CPUs (logical CPUs $cpuSet)"
+}
 
 @Serializable
 data class BenchmarkPlayerConfiguration(
@@ -52,7 +58,11 @@ data class BenchmarkPlayerConfiguration(
     val weightsPath: String,
     val searchDepth: Int?,
     val moveSelectionAlgorithm: String,
+    val workerImage: BenchmarkWorkerImage? = null,
 )
+
+@Serializable
+data class BenchmarkWorkerImage(val reference: String, val id: String)
 
 @Serializable
 data class PlayerColourWinPercentages(
@@ -324,7 +334,7 @@ class BenchmarkReportWriter(
         val p1 = metadata.player1
         val p2 = metadata.player2
         val resources = metadata.workerResources
-        val cpu = resources?.let { "${it.cpuLimit} CPU (logical CPU ${it.cpu})" } ?: "Unspecified"
+        val cpu = resources?.cpuDescription ?: "Unspecified"
         val memory = resources?.let { "${it.memoryMiB} MiB" } ?: "Unspecified"
         val heap = resources?.let { "${it.javaHeapMiB} MiB" } ?: "Unspecified"
         val moveTime = metadata.maxMoveTimeMillis?.let { "$it ms" } ?: "Unlimited"

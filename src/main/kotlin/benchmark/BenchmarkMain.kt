@@ -16,14 +16,14 @@ import kotlin.time.DurationUnit
 import kotlin.time.TimeSource
 
 fun main(args: Array<String>) {
-    require(args.size in 4..12) {
+    require(args.size in 4..14) {
         "Expected: " +
             "<p1 evaluator version> " +
             "<p2 evaluator version> " +
             "<player 1 weights path> " +
             "<player 2 weights path> " +
             "[p1 search depth] [p2 search depth] [p1 algorithm] [p2 algorithm] [max move time in ms] " +
-            "[worker image] [worker CPU] [worker memory in MiB]"
+            "[first worker CPU] [worker memory in MiB] [p1 worker image] [p2 worker image] [worker CPU count]"
     }
 
     val p1EvaluatorVersion = args[0]
@@ -44,23 +44,29 @@ fun main(args: Array<String>) {
         (p1Algorithm == NegamaxWithAlphaBetaSearch.NAME && p2Algorithm == NegamaxWithAlphaBetaSearch.NAME)) {
         "A max move time currently requires negamax-alpha-beta for both players"
     }
-    val workerImage = args.getOrNull(9) ?: DEFAULT_WORKER_IMAGE
-    val cpu = args.getOrNull(10)?.toInt() ?: DEFAULT_WORKER_CPU
-    val memoryMiB = args.getOrNull(11)?.toInt() ?: DEFAULT_WORKER_MEMORY_MIB
-    require(workerImage.isNotBlank()) { "Worker image must be a local Docker image reference" }
+    val cpu = args.getOrNull(9)?.toInt() ?: DEFAULT_WORKER_CPU
+    val memoryMiB = args.getOrNull(10)?.toInt() ?: DEFAULT_WORKER_MEMORY_MIB
+    val p1ImageReference = args.getOrNull(11) ?: DEFAULT_WORKER_IMAGE
+    val p2ImageReference = args.getOrNull(12) ?: DEFAULT_WORKER_IMAGE
+    val cpuLimit = args.getOrNull(13)?.toInt() ?: DEFAULT_WORKER_CPUS
+    require(p1ImageReference.isNotBlank() && p2ImageReference.isNotBlank()) {
+        "Worker images must be local Docker image references"
+    }
     require(cpu >= 0) { "Worker CPU must be non-negative" }
+    require(cpuLimit > 0) { "Worker CPU count must be positive" }
     require(memoryMiB >= 128) { "Worker memory must be at least 128 MiB" }
 
-    val player1 = BenchmarkPlayerConfiguration(p1EvaluatorVersion, p1WeightsPath, p1SearchDepth, p1Algorithm)
-    val player2 = BenchmarkPlayerConfiguration(p2EvaluatorVersion, p2WeightsPath, p2SearchDepth, p2Algorithm)
+    val p1Image = BenchmarkWorkerImage(p1ImageReference, resolveWorkerImage(p1ImageReference))
+    val p2Image = if (p1ImageReference == p2ImageReference) p1Image
+        else BenchmarkWorkerImage(p2ImageReference, resolveWorkerImage(p2ImageReference))
+    val player1 = BenchmarkPlayerConfiguration(p1EvaluatorVersion, p1WeightsPath, p1SearchDepth, p1Algorithm, p1Image)
+    val player2 = BenchmarkPlayerConfiguration(p2EvaluatorVersion, p2WeightsPath, p2SearchDepth, p2Algorithm, p2Image)
     val seedPositions = SeedPositionsRepository().read()
     val benchmarkGames = createBenchmarkGames(seedPositions)
     val warmupPositions = seedPositions.distinctBy { it.stage to it.strength }
     val workerResources = BenchmarkWorkerResources(
-        image = workerImage,
-        imageId = resolveWorkerImage(workerImage),
         cpu = cpu,
-        cpuLimit = 1,
+        cpuLimit = cpuLimit,
         memoryMiB = memoryMiB,
         javaHeapMiB = memoryMiB / 2,
         warmupRequestsPerWorker = warmupPositions.size,
@@ -79,8 +85,9 @@ fun main(args: Array<String>) {
     println("  max move time: ${maxMoveTimeMillis?.let { "$it ms" } ?: "none"}")
     println("  player 1 algorithm: $p1Algorithm")
     println("  player 2 algorithm: $p2Algorithm")
-    println("  worker image: $workerImage (${workerResources.imageId})")
-    println("  worker CPU: 1 per worker, both pinned to logical CPU $cpu")
+    println("  player 1 worker image: ${p1Image.reference} (${p1Image.id})")
+    println("  player 2 worker image: ${p2Image.reference} (${p2Image.id})")
+    println("  worker CPU: ${workerResources.cpuDescription} per worker")
     println("  worker memory: $memoryMiB MiB per worker, swap disabled")
     println("  seed positions: ${seedPositions.size}")
     println("  total games: ${benchmarkGames.size}")

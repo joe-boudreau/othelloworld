@@ -17,6 +17,7 @@ import kotlin.time.Duration.Companion.minutes
 internal const val DEFAULT_WORKER_IMAGE = "othelloworld:benchmark"
 internal const val DEFAULT_WORKER_MEMORY_MIB = 512
 internal const val DEFAULT_WORKER_CPU = 0
+internal const val DEFAULT_WORKER_CPUS = 1
 internal const val WORKER_RESPONSE_GRACE_MILLIS = 250L
 internal const val UNTIMED_WORKER_TIMEOUT_MILLIS = 300_000L
 
@@ -135,7 +136,7 @@ private fun workerCommand(
 ): List<String> = buildList {
     addAll(listOf(
         "docker", "run", "--rm", "--interactive", "--name", container,
-        "--pull=never", "--network=none", "--cpus=${resources.cpuLimit}", "--cpuset-cpus=${resources.cpu}",
+        "--pull=never", "--network=none", "--cpus=${resources.cpuLimit}", "--cpuset-cpus=${resources.cpuSet}",
         "--memory=${resources.memoryMiB}m", "--memory-swap=${resources.memoryMiB}m",
         "--entrypoint", "java",
     ))
@@ -148,8 +149,8 @@ private fun workerCommand(
         target
     }
     addAll(listOf(
-        resources.imageId,
-        "-Xmx${resources.javaHeapMiB}m", "-XX:ActiveProcessorCount=1",
+        requireNotNull(player.workerImage) { "Worker image must be resolved before launch" }.id,
+        "-Xmx${resources.javaHeapMiB}m", "-XX:ActiveProcessorCount=${resources.cpuLimit}",
         "-cp", "/app/othelloworld.jar", "com.othelloworld.benchmark.BenchmarkWorkerMainKt",
         player.moveSelectionAlgorithm, player.evaluatorVersion, player.searchDepth?.toString().orEmpty(), weightsPath,
     ))

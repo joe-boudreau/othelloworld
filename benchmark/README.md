@@ -63,16 +63,24 @@ docker build -t othelloworld:benchmark .
   --max-move-time-ms=100
 ```
 
-Both players use the same image. The runner starts two containers, mounts each
-player's weights read-only, and sends one move request at a time over
-stdin/stdout. Changes to algorithms, evaluators, or weights use the existing
-image. Rebuild the image when the engine or worker code changes. Use
-`--worker-image` to select a different locally built image.
+The runner starts two containers, mounts each player's weights read-only, and
+sends one move request at a time over stdin/stdout. Changes to algorithms,
+evaluators, or weights use the existing image. Rebuild the candidate image
+when the engine or worker code changes.
+
+`--p1-worker-image` and `--p2-worker-image` each default to
+`othelloworld:benchmark`. For example,
+`--p1-worker-image=othelloworld:reference-v3-2026-12-01` runs the reference
+against the default candidate image, `othelloworld:benchmark`. Both images
+must be available locally and support the benchmark worker protocol.
 
 By default, each worker is capped at one CPU and 512 MiB of memory with swap
 disabled and a 256 MiB Java heap. Both workers use logical CPU 0 on the Docker
-host. Use `--worker-cpu` to choose another logical CPU or
-`--worker-memory-mib` to change the per-worker memory cap. The heap cap is half
+host. Use `--worker-cpus` to set the CPU count for each worker and
+`--worker-cpu` to set the first CPU in the range. For example,
+`--worker-cpu=1 --worker-cpus=2` gives both workers logical CPUs 1 and 2,
+and sets the same processor count in both JVMs. Use `--worker-memory-mib`
+to change the per-worker memory cap. The heap cap is half
 the selected memory limit. Both run the same warm-up positions before scoring.
 Timed moves get a 250 ms response allowance beyond the configured search
 budget. Fixed-depth moves have a five-minute response deadline. A failed
@@ -83,6 +91,7 @@ worker or illegal move aborts the run and triggers worker cleanup.
 Each successful benchmark run writes a matching HTML and JSON report to
 `benchmark/results/`. Both use the base name
 `benchmark-report-<UTC timestamp>` and contain the player evaluator versions,
-weights paths, search depths, the Docker image ID and worker limits,
+weights paths, search depths, worker limits,
 seed-position metadata, phase/category win-rate tables, overall outcomes, and
-player summary statistics.
+player summary statistics. The JSON also records each player's Docker image
+reference and resolved image ID.
