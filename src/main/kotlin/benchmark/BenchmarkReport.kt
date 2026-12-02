@@ -117,6 +117,7 @@ data class PlayerStats(
     val averageWinPercent: Double,
     val averagePieceRatioPercent: Double,
     val averageTotalMoves: Double?,
+    val rating: Double? = null,
 )
 
 internal enum class BenchmarkWinner {
@@ -239,12 +240,14 @@ private fun playerStats(
     winner: BenchmarkWinner,
 ): PlayerStats {
     val wins = gameResults.filter { it.winner == winner }
+    val draws = gameResults.count { it.winner == BenchmarkWinner.DRAW }
     return PlayerStats(
         averageWinPercent = wins.size * 100.0 / gameResults.size,
         averagePieceRatioPercent = gameResults.map {
             if (winner == BenchmarkWinner.P1) it.p1PieceRatioPercent else it.p2PieceRatioPercent
         }.average(),
         averageTotalMoves = if (wins.isEmpty()) null else wins.sumOf { it.totalMoves }.toDouble() / wins.size,
+        rating = (wins.size + 0.5 * draws) * 100.0 / gameResults.size,
     )
 }
 
@@ -402,6 +405,7 @@ class BenchmarkReportWriter(
         <article class="stats">
           <h3>$title</h3>
           <dl>
+            <div class="rating"><dt>Rating out of 100</dt><dd>${stats.rating?.let(::formatNumber) ?: "N/A"}</dd></div>
             <div><dt>Average win %</dt><dd>${formatPercent(stats.averageWinPercent)}</dd></div>
             <div><dt>Average piece ratio</dt><dd>${formatPercent(stats.averagePieceRatioPercent)}</dd></div>
             <div><dt>Average moves in wins</dt><dd>${stats.averageTotalMoves?.let(::formatNumber) ?: "N/A"}</dd></div>
@@ -524,6 +528,7 @@ class BenchmarkReportWriter(
             .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
             .stats { background: var(--board); color: white; padding: 22px 24px; }
             .stats dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+            .stats .rating { grid-column: 1 / -1; }
             .stats dt { color: #c6d9cf; }
             .stats dd { font-family: Charter, "Bitstream Charter", "Sitka Text", Georgia, serif; font-size: 1.45rem; }
             @media (max-width: 980px) {

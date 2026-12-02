@@ -38,6 +38,18 @@ The expected SHA-256 for `seed-positions.csv` is:
 Changing the positions, reference weights, or generation recipe should create
 a new benchmark version rather than silently replacing v1.
 
+## Calibrate category weights
+
+`./gradlew calibrateBenchmarkWeights` plays eight games from each benchmark
+seed using the frozen V3 evaluator at depth 5. Both sides use softmax move
+selection with a temperature of 0.25 and reproducible random seeds.
+
+The command writes `benchmark/reference/v1/calibration.json` with the reference
+settings, input checksums, and Black wins, White wins, and draws for each
+stage and strength category. Black's expected score `p` counts draws as half
+a point. The category weight is `4p(1-p)`. The artifact can be reused for
+future benchmark runs.
+
 ## Run the benchmark
 
 With Docker running, build the shared worker image once for the code revision

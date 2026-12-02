@@ -39,8 +39,8 @@ class BenchmarkReportTest {
             assertEquals(OutcomeCounts(p1Wins = 5, p2Wins = 5, draws = 0), report.overallResults.forStage(stage))
         }
 
-        assertEquals(PlayerStats(50.0, 50.0, 50.0), report.p1Stats)
-        assertEquals(PlayerStats(50.0, 50.0, 56.0), report.p2Stats)
+        assertEquals(PlayerStats(50.0, 50.0, 50.0, rating = 50.0), report.p1Stats)
+        assertEquals(PlayerStats(50.0, 50.0, 56.0, rating = 50.0), report.p2Stats)
     }
 
     @Test
@@ -86,9 +86,12 @@ class BenchmarkReportTest {
 
         assertEquals(50.0, report.p1Stats.averageTotalMoves)
         assertEquals(null, report.p2Stats.averageTotalMoves)
+        assertEquals(75.0, report.p1Stats.rating)
+        assertEquals(25.0, report.p2Stats.rating)
         assertEquals(report, Json.decodeFromString<BenchmarkReport>(artifacts.jsonFile.readText()))
         assertTrue(html.contains("<th scope=\"row\">Total</th><td>15</td><td>0</td><td>15</td>"))
         assertTrue(html.contains("<dt>Average moves in wins</dt><dd>N/A</dd>"))
+        assertTrue(html.contains("<dt>Rating out of 100</dt><dd>75.00</dd>"))
     }
 
     private fun sampleReport(secondGameWinner: BenchmarkWinner = BenchmarkWinner.P2): BenchmarkReport {

@@ -1,6 +1,8 @@
 package com.othelloworld.engine.evaluation.v3
 
+import com.othelloworld.engine.BoardState
 import com.othelloworld.engine.Engine
+import com.othelloworld.engine.GameStatus
 import com.othelloworld.engine.GameStatus.*
 import com.othelloworld.engine.STARTING_STATE
 import com.othelloworld.engine.algorithms.DecayingEpsilonGreedyWrapper
@@ -116,20 +118,31 @@ private fun playSelfPlayGame(
     )
 
     val gameHistory = mutableListOf<FeatureRow>()
-    var boardState = STARTING_STATE
-    var gameStatus = BLACK_TO_MOVE
+    val finalBoard = playGame(STARTING_STATE, BLACK_TO_MOVE, blackEngine, whiteEngine) { board ->
+        gameHistory.add(FeatureRow(board.toFeatureVector(), board.phaseBucket(), 0.0))
+    }
+    val outcome = finalBoard.pieceDiffScore()
+    return GameResult(
+        rows = gameHistory.map { row -> row.copy(outcome = outcome) },
+        outcome = outcome,
+    )
+}
 
+internal fun playGame(
+    initialBoard: BoardState,
+    initialStatus: GameStatus,
+    blackEngine: Engine,
+    whiteEngine: Engine,
+    onMove: (BoardState) -> Unit = {},
+): BoardState {
+    var boardState = initialBoard
+    var gameStatus = initialStatus
     while (!gameStatus.isTerminal()) {
         val movingEngine = if (gameStatus.blackToMove()) blackEngine else whiteEngine
         val (updatedBoardState, updatedGameStatus) = movingEngine.makeEngineMove(boardState, gameStatus)
         boardState = updatedBoardState
         gameStatus = updatedGameStatus
-        gameHistory.add(FeatureRow(boardState.toFeatureVector(), boardState.phaseBucket(), 0.0))
+        onMove(boardState)
     }
-
-    val outcome = boardState.pieceDiffScore()
-    return GameResult(
-        rows = gameHistory.map { row -> row.copy(outcome = outcome) },
-        outcome = outcome,
-    )
+    return boardState
 }

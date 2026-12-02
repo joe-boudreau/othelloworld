@@ -43,3 +43,11 @@ tasks.register<JavaExec>("generateBenchmarkPositions") {
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("com.othelloworld.benchmark.GenerateSeedPositionsKt")
 }
+
+tasks.register<JavaExec>("calibrateBenchmarkWeights") {
+    group = "application"
+    description = "Calibrates benchmark category weights with eight V3 self-play games per seed."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.othelloworld.benchmark.BenchmarkCalibrationKt")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(21)) })
+}

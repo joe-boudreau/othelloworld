@@ -9,6 +9,7 @@ import com.othelloworld.engine.evaluation.pieceDiffScore
 import com.othelloworld.engine.evaluation.whitePieceRatio
 import java.io.File
 import java.time.Instant
+import java.util.Locale
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.DurationUnit
@@ -122,6 +123,7 @@ fun main(args: Array<String>) {
     val artifacts = BenchmarkReportWriter().write(report)
 
     println("Benchmark complete:")
+    println("  Ratings out of 100: P1 %.2f, P2 %.2f".format(Locale.ROOT, report.p1Stats.rating, report.p2Stats.rating))
     println("  P1 win percentage: ${report.p1Stats.averageWinPercent}%")
     println("  P2 win percentage: ${report.p2Stats.averageWinPercent}%")
     val averageGameDuration = totalGameDuration / gameResults.size

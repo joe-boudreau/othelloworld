@@ -469,7 +469,7 @@ private fun printSelectionReport(positions: List<SeedPosition>) {
 
 private fun formatScore(score: Double): String = String.format(Locale.US, "%.6f", score)
 
-private fun sha256(file: File): String {
+internal fun sha256(file: File): String {
     val digest = MessageDigest.getInstance("SHA-256")
     file.inputStream().use { input ->
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)

@@ -9,3 +9,16 @@ docker build -t othelloworld:benchmark .
   --worker-image=othelloworld:benchmark \
   --worker-cpu=1 \
   --worker-memory-mib=1024
+
+
+ // reference game:
+ ./gradlew benchmark \
+   --p1-weights=weights/v3_evaluator/weights_v3.json \
+   --p1-evaluator-version=v3 \
+   --p1-algorithm=negamax-alpha-beta \
+   --max-move-time-ms=10 \
+   --worker-memory-mib=512
+   --p2-weights=[WEIGHTS FILE] \
+   --p2-evaluator-version=[EVAL VERSION] \
+   --p2-algorithm=[ALGORITHM]
+

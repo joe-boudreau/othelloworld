@@ -1,0 +1,165 @@
+{
+    "version": 1,
+    "evaluator": "v3",
+    "weightsPath": "benchmark/reference/v1/weights.json",
+    "weightsSha256": "9c02097fd7484e165af552f4e0559b3b91d868b4f7b5b86cef00c5f72324875d",
+    "seedPositionsPath": "benchmark/seed-positions.csv",
+    "seedPositionsSha256": "42d3b7bfe1132c7baacc02ef4665339beeab91bb395268255ecf7e44890a7cf5",
+    "searchDepth": 5,
+    "temperature": 0.25,
+    "randomSeed": 38320261201,
+    "gamesPerSeed": 8,
+    "totalGames": 8000,
+    "categories": [
+        {
+            "stage": "early",
+            "strength": "even",
+            "seedCount": 200,
+            "blackWins": 732,
+            "whiteWins": 825,
+            "draws": 43,
+            "blackExpectedScore": 0.4709375,
+            "weight": 0.996621484375
+        },
+        {
+            "stage": "early",
+            "strength": "black",
+            "seedCount": 34,
+            "blackWins": 198,
+            "whiteWins": 64,
+            "draws": 10,
+            "blackExpectedScore": 0.7463235294117647,
+            "weight": 0.7572988754325259
+        },
+        {
+            "stage": "early",
+            "strength": "white",
+            "seedCount": 34,
+            "blackWins": 47,
+            "whiteWins": 222,
+            "draws": 3,
+            "blackExpectedScore": 0.17830882352941177,
+            "weight": 0.5860591479238755
+        },
+        {
+            "stage": "early",
+            "strength": "strong-black",
+            "seedCount": 33,
+            "blackWins": 201,
+            "whiteWins": 57,
+            "draws": 6,
+            "blackExpectedScore": 0.7727272727272727,
+            "weight": 0.7024793388429752
+        },
+        {
+            "stage": "early",
+            "strength": "strong-white",
+            "seedCount": 33,
+            "blackWins": 39,
+            "whiteWins": 219,
+            "draws": 6,
+            "blackExpectedScore": 0.1590909090909091,
+            "weight": 0.5351239669421488
+        },
+        {
+            "stage": "mid",
+            "strength": "even",
+            "seedCount": 200,
+            "blackWins": 727,
+            "whiteWins": 822,
+            "draws": 51,
+            "blackExpectedScore": 0.4703125,
+            "weight": 0.996474609375
+        },
+        {
+            "stage": "mid",
+            "strength": "black",
+            "seedCount": 33,
+            "blackWins": 223,
+            "whiteWins": 34,
+            "draws": 7,
+            "blackExpectedScore": 0.8579545454545454,
+            "weight": 0.48747417355371914
+        },
+        {
+            "stage": "mid",
+            "strength": "white",
+            "seedCount": 33,
+            "blackWins": 12,
+            "whiteWins": 248,
+            "draws": 4,
+            "blackExpectedScore": 0.05303030303030303,
+            "weight": 0.20087235996326908
+        },
+        {
+            "stage": "mid",
+            "strength": "strong-black",
+            "seedCount": 34,
+            "blackWins": 244,
+            "whiteWins": 24,
+            "draws": 4,
+            "blackExpectedScore": 0.9044117647058824,
+            "weight": 0.3458044982698962
+        },
+        {
+            "stage": "mid",
+            "strength": "strong-white",
+            "seedCount": 33,
+            "blackWins": 13,
+            "whiteWins": 250,
+            "draws": 1,
+            "blackExpectedScore": 0.05113636363636364,
+            "weight": 0.19408574380165292
+        },
+        {
+            "stage": "late",
+            "strength": "even",
+            "seedCount": 200,
+            "blackWins": 610,
+            "whiteWins": 905,
+            "draws": 85,
+            "blackExpectedScore": 0.4078125,
+            "weight": 0.966005859375
+        },
+        {
+            "stage": "late",
+            "strength": "black",
+            "seedCount": 33,
+            "blackWins": 246,
+            "whiteWins": 10,
+            "draws": 8,
+            "blackExpectedScore": 0.946969696969697,
+            "weight": 0.20087235996326888
+        },
+        {
+            "stage": "late",
+            "strength": "white",
+            "seedCount": 33,
+            "blackWins": 5,
+            "whiteWins": 256,
+            "draws": 3,
+            "blackExpectedScore": 0.02462121212121212,
+            "weight": 0.09606003213957759
+        },
+        {
+            "stage": "late",
+            "strength": "strong-black",
+            "seedCount": 33,
+            "blackWins": 260,
+            "whiteWins": 3,
+            "draws": 1,
+            "blackExpectedScore": 0.9867424242424242,
+            "weight": 0.05232724977043176
+        },
+        {
+            "stage": "late",
+            "strength": "strong-white",
+            "seedCount": 34,
+            "blackWins": 0,
+            "whiteWins": 272,
+            "draws": 0,
+            "blackExpectedScore": 0.0,
+            "weight": 0.0
+        }
+    ]
+}
