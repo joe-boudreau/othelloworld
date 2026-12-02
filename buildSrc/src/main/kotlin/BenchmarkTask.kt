@@ -9,8 +9,8 @@ import org.gradle.process.ExecOperations
 import javax.inject.Inject
 
 abstract class BenchmarkTask : DefaultTask() {
-    private var p1WeightsValue: String? = null
-    private var p2WeightsValue: String? = null
+    private var p1WeightsValue = ""
+    private var p2WeightsValue = ""
     private var p1SearchDepthValue: Int? = null
     private var p2SearchDepthValue: Int? = null
     private var maxMoveTimeMillisValue: Long? = null
@@ -33,12 +33,12 @@ abstract class BenchmarkTask : DefaultTask() {
 
     @get:Input
     @get:Optional
-    val p1Weights: String?
+    val p1Weights: String
         get() = p1WeightsValue
 
     @get:Input
     @get:Optional
-    val p2Weights: String?
+    val p2Weights: String
         get() = p2WeightsValue
 
     @get:Input
